@@ -29,7 +29,7 @@
   let appOptions = $state<FilterOption[]>([]);
   let ifOptions = $state<FilterOption[]>([]);
 
-  let summary = $state<HistorySummary | null>(null);
+  let summary = $state.raw<HistorySummary | null>(null);
   let loading = $state(false);
   let exporting = $state(false);
   let exportMsg = $state<string | null>(null);
@@ -127,6 +127,7 @@
   onMount(() => {
     loadHistory("last24_hours", null, null);
     timer = setInterval(() => {
+      if (loading || document.visibilityState === "hidden") return;
       loadHistory(range, selectedAppId, selectedIfIdx);
     }, 5000);
   });
@@ -144,8 +145,12 @@
     const dpr = window.devicePixelRatio || 1;
     const cssW = canvas.clientWidth || 600;
     const cssH = 108;
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 

@@ -29,7 +29,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-pub const APP_VERSION: &str = "0.2.3";
+pub const APP_VERSION: &str = "0.2.4";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const UNINSTALL_REG_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PacketWeir";
 const RUN_REG_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";

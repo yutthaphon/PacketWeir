@@ -47,12 +47,49 @@
   const windowRole = detectWindowRole();
 
   let activeTab = $state("live");
-  let snapshot = $state<TelemetrySnapshot | null>(null);
+  let snapshot = $state.raw<TelemetrySnapshot | null>(null);
   let settings = $state<EngineSettings | null>(null);
   let showWizard = $state(false);
   let bannerMsg = $state<string | null>(null);
-  let unlisten: UnlistenFn | null = null;
+  let unlistenPrompts: UnlistenFn | null = null;
   let unlistenLang: UnlistenFn | null = null;
+  let pollTimer: ReturnType<typeof setTimeout> | null = null;
+  let pollInFlight = false;
+  let destroyed = false;
+
+  async function fetchSnapshotOnce(force = false) {
+    if (destroyed || pollInFlight) return;
+    if (!force && windowRole === "main" && document.visibilityState === "hidden") {
+      return;
+    }
+    pollInFlight = true;
+    try {
+      snapshot =
+        windowRole === "main"
+          ? await api.getSnapshot()
+          : await api.getWidgetSnapshot();
+    } catch {
+      // ignore transient errors or browser preview outside Tauri
+    } finally {
+      pollInFlight = false;
+    }
+  }
+
+  function scheduleNextPoll() {
+    if (destroyed) return;
+    if (pollTimer) clearTimeout(pollTimer);
+    const delayMs = windowRole === "widget" ? 1500 : 1200;
+    pollTimer = setTimeout(async () => {
+      await fetchSnapshotOnce(false);
+      scheduleNextPoll();
+    }, delayMs);
+  }
+
+  function handleVisibilityChange() {
+    if (!destroyed && document.visibilityState === "visible") {
+      fetchSnapshotOnce(true);
+    }
+  }
 
   let navItems = $derived([
     { id: "live", icon: "⚡", label: tr("มอนิเตอร์สด", "Live Monitor") },
@@ -67,8 +104,12 @@
 
   onMount(async () => {
     api.reportWindowReady(windowRole).catch(() => {});
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     try {
-      const [snap, st] = await Promise.all([api.getSnapshot(), api.getSettings()]);
+      const [snap, st] = await Promise.all([
+        windowRole === "main" ? api.getSnapshot() : api.getWidgetSnapshot(),
+        api.getSettings(),
+      ]);
       snapshot = snap;
       settings = st;
       setLang(st.language);
@@ -78,9 +119,10 @@
     } catch {
       // ignore if launched outside Tauri runtime
     }
+    scheduleNextPoll();
     try {
-      unlisten = await api.onTelemetry((snap) => {
-        snapshot = snap;
+      unlistenPrompts = await api.onPromptsChanged(() => {
+        fetchSnapshotOnce(true);
       });
     } catch {
       // ignore outside Tauri
@@ -118,7 +160,10 @@
   }
 
   onDestroy(() => {
-    if (unlisten) unlisten();
+    destroyed = true;
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+    if (pollTimer) clearTimeout(pollTimer);
+    if (unlistenPrompts) unlistenPrompts();
     if (unlistenLang) unlistenLang();
   });
 

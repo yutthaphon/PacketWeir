@@ -2,10 +2,11 @@ use crate::UiState;
 use packetweir_proto::{
     BlockedEvent, DnsQueryLogEntry, EngineMode, EngineSettings, FilterListSubscription,
     FirewallRule, HistoryQuery, HistoryRange, HistorySummary, InteractiveVerdictChoice,
-    InterfaceBinding, IpcRequest, IpcResponse, NetworkProfileKind, PromptScope, SecurityAlert,
-    SimulationReport, SimulationRequest, StarterPresetKind, SystemConfigBackup, TelemetrySnapshot,
-    TrafficPolicy, WhitelistEntry,
+    InterfaceBinding, IpcRequest, IpcResponse, LiveFlow, NetworkProfileKind, PromptScope,
+    SecurityAlert, SimulationReport, SimulationRequest, StarterPresetKind, SystemConfigBackup,
+    TelemetrySnapshot, TrafficPolicy, WhitelistEntry,
 };
+use std::collections::HashMap;
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
@@ -23,6 +24,40 @@ pub async fn get_snapshot(state: State<'_, UiState>) -> Result<TelemetrySnapshot
     match exec(&state, IpcRequest::GetSnapshot).await? {
         IpcResponse::Snapshot { snapshot } => Ok(snapshot),
         _ => Err("Unexpected response for GetSnapshot".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn get_widget_snapshot(state: State<'_, UiState>) -> Result<TelemetrySnapshot, String> {
+    match exec(&state, IpcRequest::GetSnapshot).await? {
+        IpcResponse::Snapshot { mut snapshot } => {
+            snapshot.apps.clear();
+            snapshot.flows.clear();
+            Ok(snapshot)
+        }
+        _ => Err("Unexpected response for GetSnapshot".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn get_app_icons(
+    state: State<'_, UiState>,
+    app_ids: Vec<u64>,
+) -> Result<HashMap<u64, String>, String> {
+    match exec(&state, IpcRequest::GetAppIcons { app_ids }).await? {
+        IpcResponse::AppIcons { icons } => Ok(icons),
+        _ => Err("Unexpected response for GetAppIcons".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn get_app_flows(
+    state: State<'_, UiState>,
+    app_id: u64,
+) -> Result<Vec<LiveFlow>, String> {
+    match exec(&state, IpcRequest::GetAppFlows { app_id }).await? {
+        IpcResponse::AppFlows { flows } => Ok(flows),
+        _ => Err("Unexpected response for GetAppFlows".into()),
     }
 }
 

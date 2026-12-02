@@ -4,7 +4,7 @@
     Packages a GitHub Release portable + installer bundle for PacketWeir (Windows x64).
 #>
 param(
-    [string]$Version = '0.2.3'
+    [string]$Version = '0.2.4'
 )
 
 $ErrorActionPreference = 'Stop'

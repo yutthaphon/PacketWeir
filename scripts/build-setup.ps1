@@ -5,7 +5,7 @@
     dist\PacketWeir-Setup-v0.2.0-x64.exe
 #>
 param(
-    [string]$Version = '0.2.3'
+    [string]$Version = '0.2.4'
 )
 
 $ErrorActionPreference = 'Stop'

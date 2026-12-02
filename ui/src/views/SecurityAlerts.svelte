@@ -18,7 +18,7 @@
   let { unreadCount = 0 }: { unreadCount?: number } = $props();
 
   let activeSubTab = $state<AlertSubTab>("log");
-  let alerts = $state<SecurityAlert[]>([]);
+  let alerts = $state.raw<SecurityAlert[]>([]);
   let settings = $state<EngineSettings | null>(null);
   let search = $state("");
   let severityFilter = $state<"all" | SecurityAlert["severity"]>("all");

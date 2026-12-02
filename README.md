@@ -8,11 +8,11 @@
   <strong>🇬🇧 English</strong> &nbsp;·&nbsp;
   <a href="README.th.md">🇹🇭 ภาษาไทย (Thai README)</a> &nbsp;·&nbsp;
   <a href="https://yutthaphon.github.io/PacketWeir/">🌐 Official Website (GitHub Pages)</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ Download v0.2.3</a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ Download v0.2.4</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.3-22d3ee?style=flat-square" alt="Release v0.2.3" /></a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.4-22d3ee?style=flat-square" alt="Release v0.2.4" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-10b981?style=flat-square" alt="GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20Svelte%205-f59e0b?style=flat-square" alt="Rust + Tauri v2 + Svelte 5" />
@@ -27,7 +27,7 @@ Instead of paying for multiple closed-source subscriptions or chaining separate 
 
 ---
 
-## Screenshots (v0.2.3)
+## Screenshots (v0.2.4)
 
 <table>
   <tr>
@@ -162,19 +162,19 @@ PacketWeir is engineered so a crash or misconfiguration can **never permanently 
 
 ## Download & Installation
 
-### Recommended: Single-File Windows Setup Wizard (`v0.2.3`)
-Download from [**GitHub Releases (v0.2.3)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
+### Recommended: Single-File Windows Setup Wizard (`v0.2.4`)
+Download from [**GitHub Releases (v0.2.4)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
 
 | Artifact | Size | Description |
 |---|---:|---|
-| [**`PacketWeir-Setup-v0.2.3-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe) | `23.61 MB` | Native Win32 Setup Wizard & Uninstaller (installs UI, `SYSTEM` Service, signed WinDivert, offline GeoIP/ASN `.mmdb`, shortcuts & auto-start option) |
-| [**`PacketWeir-v0.2.3-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-v0.2.3-win64.zip) | `22.87 MB` | Portable ZIP bundle with PowerShell install/uninstall scripts & `SHA256SUMS.txt` |
-| [`PacketWeir-Setup-v0.2.3-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe.sha256) | — | SHA-256 checksum (`ef75f256cbd8189bfbb1177e83e36514fccff9be14cbac7ccee68943690907c1`) |
+| [**`PacketWeir-Setup-v0.2.4-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe) | `23.65 MB` | Native Win32 Setup Wizard & Uninstaller (installs UI, `SYSTEM` Service, signed WinDivert, offline GeoIP/ASN `.mmdb`, shortcuts & auto-start option) |
+| [**`PacketWeir-v0.2.4-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-v0.2.4-win64.zip) | `22.91 MB` | Portable ZIP bundle with PowerShell install/uninstall scripts & `SHA256SUMS.txt` |
+| [`PacketWeir-Setup-v0.2.4-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe.sha256) | — | SHA-256 checksum (`d35587928703e809d90648dc992b247a117b3a22abb79a2b48e284c2bb2f712f`) |
 
 #### Silent Unattended Install / Uninstall & Emergency CLI
 ```powershell
 # Silent install / upgrade (Administrator)
-.\PacketWeir-Setup-v0.2.3-x64.exe /S
+.\PacketWeir-Setup-v0.2.4-x64.exe /S
 
 # Silent uninstall (Administrator)
 "C:\Program Files\PacketWeir\uninstall.exe" /S

@@ -425,6 +425,7 @@ export interface TelemetrySnapshot {
   speed_history_60s: SpeedSample[];
   apps: AppLiveStats[];
   flows: LiveFlow[];
+  total_flow_count?: number;
   interfaces: NetworkInterfaceInfo[];
   pending_prompts: PendingPrompt[];
   unread_alert_count: number;

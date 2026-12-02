@@ -18,7 +18,7 @@
   let { snapshot }: { snapshot: TelemetrySnapshot | null } = $props();
 
   let activeSubTab = $state<WanSubTab>("interfaces");
-  let policies = $state<TrafficPolicy[]>([]);
+  let policies = $state.raw<TrafficPolicy[]>([]);
   let settings = $state<EngineSettings | null>(null);
   let editingBinding = $state<TrafficPolicy | null>(null);
   let exePath = $state("");

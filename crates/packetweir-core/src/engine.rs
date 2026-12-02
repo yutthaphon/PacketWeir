@@ -114,6 +114,7 @@ pub struct PacketWeirEngine {
 
     // Telemetry ring buffer & caches
     latest_snapshot: RwLock<Option<TelemetrySnapshot>>,
+    latest_flows: RwLock<Vec<LiveFlow>>,
     speed_ring: Mutex<VecDeque<SpeedSample>>,
     pending_minute_deltas: Mutex<HashMap<(u64, u32, String, String), MinuteUsageDelta>>,
     app_totals: DashMap<u64, (u64, u64)>,
@@ -218,6 +219,7 @@ impl PacketWeirEngine {
             dns_stop_tx: Mutex::new(None),
             multiwan_stop_tx: Mutex::new(None),
             latest_snapshot: RwLock::new(None),
+            latest_flows: RwLock::new(Vec::new()),
             speed_ring: Mutex::new(VecDeque::with_capacity(64)),
             pending_minute_deltas: Mutex::new(HashMap::new()),
             app_totals,
@@ -932,8 +934,13 @@ impl PacketWeirEngine {
 
             let blocked_count = self.app_blocked_counts.get(&app_id).map(|v| *v).unwrap_or(0);
 
+            // Omit static PNG icon base64 from every 1.2s telemetry tick to keep WebView2 V8 heap lean;
+            // UI fetches icons once per app_id via `IpcRequest::GetAppIcons` and caches them in RAM.
+            let mut app_for_snap = app;
+            app_for_snap.icon_png_base64 = None;
+
             apps_live.push(AppLiveStats {
-                app,
+                app: app_for_snap,
                 active_flows: flow_count,
                 rate_up_bps: rate_up,
                 rate_down_bps: rate_down,
@@ -958,6 +965,31 @@ impl PacketWeirEngine {
                 .then(a.app.display_name.cmp(&b.app.display_name))
         });
 
+        let total_flow_count = flows.len();
+
+        // Prioritize blocked / held / active remote flows before capping cached & snapshot flow vectors
+        flows.sort_by(|a, b| {
+            let rank = |f: &LiveFlow| -> u8 {
+                let verdict_score = match f.verdict {
+                    FlowVerdict::PendingPrompt { .. } => 4,
+                    FlowVerdict::BlockedByRule { .. } | FlowVerdict::BlockedByFilterList { .. } => 3,
+                    _ => 0,
+                };
+                let remote_score = if !f.remote_addr.is_unspecified() && !f.remote_addr.is_loopback() {
+                    if f.state == "ESTABLISHED" { 2 } else { 1 }
+                } else {
+                    0
+                };
+                verdict_score + remote_score
+            };
+            rank(b).cmp(&rank(a))
+        });
+        if flows.len() > 4096 {
+            flows.truncate(4096);
+        }
+        let snapshot_flows: Vec<LiveFlow> = flows.iter().take(200).cloned().collect();
+        *self.latest_flows.write() = flows;
+
         let status = self.build_status(connected_via_service);
         let snapshot = TelemetrySnapshot {
             timestamp: now_unix,
@@ -966,7 +998,8 @@ impl PacketWeirEngine {
             global_down_bps,
             speed_history_60s,
             apps: apps_live,
-            flows,
+            flows: snapshot_flows,
+            total_flow_count,
             interfaces,
             pending_prompts: self.alerts.list_pending_prompts(),
             unread_alert_count: self.storage.unread_alert_count(),
@@ -1046,6 +1079,28 @@ impl PacketWeirEngine {
                     .clone()
                     .unwrap_or_else(|| self.tick_telemetry(via_service));
                 IpcResponse::Snapshot { snapshot: snap }
+            }
+            IpcRequest::GetAppIcons { app_ids } => {
+                let mut icons = HashMap::new();
+                for id in app_ids.into_iter().take(256) {
+                    if let Some(entry) = self.app_identities.get(&id) {
+                        if let Some(ref b64) = entry.icon_png_base64 {
+                            icons.insert(id, b64.clone());
+                        }
+                    }
+                }
+                IpcResponse::AppIcons { icons }
+            }
+            IpcRequest::GetAppFlows { app_id } => {
+                let flows = self
+                    .latest_flows
+                    .read()
+                    .iter()
+                    .filter(|f| f.app_id == app_id)
+                    .take(500)
+                    .cloned()
+                    .collect();
+                IpcResponse::AppFlows { flows }
             }
             IpcRequest::GetSettings => IpcResponse::Settings {
                 settings: self.settings.read().clone(),
@@ -2752,7 +2807,29 @@ mod tests {
             IpcResponse::Snapshot { snapshot } => {
                 assert!(!snapshot.interfaces.is_empty());
                 assert!(!snapshot.flows.is_empty());
+                assert!(snapshot.total_flow_count >= snapshot.flows.len());
+                assert!(snapshot.flows.len() <= 200);
+                assert!(snapshot.apps.iter().all(|a| a.app.icon_png_base64.is_none()));
                 assert!(snapshot.status.dns_proxy_active);
+                if let Some(first_app) = snapshot.apps.first() {
+                    let aid = first_app.app.app_id;
+                    match eng
+                        .handle_request(IpcRequest::GetAppFlows { app_id: aid }, false)
+                        .await
+                    {
+                        IpcResponse::AppFlows { flows } => {
+                            assert!(flows.iter().all(|f| f.app_id == aid));
+                        }
+                        other => panic!("expected AppFlows, got {:?}", other),
+                    }
+                    match eng
+                        .handle_request(IpcRequest::GetAppIcons { app_ids: vec![aid] }, false)
+                        .await
+                    {
+                        IpcResponse::AppIcons { .. } => {}
+                        other => panic!("expected AppIcons, got {:?}", other),
+                    }
+                }
             }
             other => panic!("expected Snapshot, got {:?}", other),
         }

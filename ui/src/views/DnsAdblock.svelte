@@ -160,11 +160,11 @@
 
   let subTab = $state<DnsSubTab>("catalog");
   let settings = $state<EngineSettings | null>(null);
-  let lists = $state<FilterListSubscription[]>([]);
-  let blocked = $state<BlockedEvent[]>([]);
-  let dnsQueries = $state<DnsQueryLogEntry[]>([]);
-  let whitelists = $state<WhitelistEntry[]>([]);
-  let policies = $state<TrafficPolicy[]>([]);
+  let lists = $state.raw<FilterListSubscription[]>([]);
+  let blocked = $state.raw<BlockedEvent[]>([]);
+  let dnsQueries = $state.raw<DnsQueryLogEntry[]>([]);
+  let whitelists = $state.raw<WhitelistEntry[]>([]);
+  let policies = $state.raw<TrafficPolicy[]>([]);
   let msg = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
   let refreshingId = $state<string | null>(null);

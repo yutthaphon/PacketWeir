@@ -8,11 +8,11 @@
   <a href="README.md">🇬🇧 English (README)</a> &nbsp;·&nbsp;
   <strong>🇹🇭 ภาษาไทย</strong> &nbsp;·&nbsp;
   <a href="https://yutthaphon.github.io/PacketWeir/?lang=th">🌐 เว็บไซต์โครงการ (GitHub Pages)</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ ดาวน์โหลด v0.2.3</a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ ดาวน์โหลด v0.2.4</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.3-22d3ee?style=flat-square" alt="Release v0.2.3" /></a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.4-22d3ee?style=flat-square" alt="Release v0.2.4" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-10b981?style=flat-square" alt="GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20Svelte%205-f59e0b?style=flat-square" alt="Rust + Tauri v2 + Svelte 5" />
@@ -27,7 +27,7 @@
 
 ---
 
-## ภาพตัวอย่างหน้าจอจริง (v0.2.3)
+## ภาพตัวอย่างหน้าจอจริง (v0.2.4)
 
 <table>
   <tr>
@@ -162,19 +162,19 @@ PacketWeir ออกแบบระบบความปลอดภัยหล
 
 ## การดาวน์โหลดและติดตั้ง
 
-### แนะนำ: ตัวติดตั้ง Windows Setup ไฟล์เดียว (`v0.2.3`)
-ดาวน์โหลดได้จากหน้า [**GitHub Releases (v0.2.3)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
+### แนะนำ: ตัวติดตั้ง Windows Setup ไฟล์เดียว (`v0.2.4`)
+ดาวน์โหลดได้จากหน้า [**GitHub Releases (v0.2.4)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
 
 | ไฟล์ดาวน์โหลด | ขนาด | รายละเอียด |
 |---|---:|---|
-| [**`PacketWeir-Setup-v0.2.3-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe) | `23.61 MB` | ตัวติดตั้ง Native Win32 พร้อมตัวถอนการติดตั้ง (ติดตั้ง UI, Windows Service สิทธิ์ `SYSTEM`, ไดรเวอร์ WinDivert ที่มีลายเซ็น, ฐานข้อมูล GeoIP/ASN ออฟไลน์ และชอร์ตคัตครบชุด) |
-| [**`PacketWeir-v0.2.3-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-v0.2.3-win64.zip) | `22.87 MB` | ชุดพกพา ZIP พร้อมสคริปต์ติดตั้ง/ถอนการติดตั้งและไฟล์ตรวจสอบ `SHA256SUMS.txt` |
-| [`PacketWeir-Setup-v0.2.3-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe.sha256) | — | ค่า SHA-256 (`ef75f256cbd8189bfbb1177e83e36514fccff9be14cbac7ccee68943690907c1`) |
+| [**`PacketWeir-Setup-v0.2.4-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe) | `23.65 MB` | ตัวติดตั้ง Native Win32 พร้อมตัวถอนการติดตั้ง (ติดตั้ง UI, Windows Service สิทธิ์ `SYSTEM`, ไดรเวอร์ WinDivert ที่มีลายเซ็น, ฐานข้อมูล GeoIP/ASN ออฟไลน์ และชอร์ตคัตครบชุด) |
+| [**`PacketWeir-v0.2.4-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-v0.2.4-win64.zip) | `22.91 MB` | ชุดพกพา ZIP พร้อมสคริปต์ติดตั้ง/ถอนการติดตั้งและไฟล์ตรวจสอบ `SHA256SUMS.txt` |
+| [`PacketWeir-Setup-v0.2.4-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe.sha256) | — | ค่า SHA-256 (`d35587928703e809d90648dc992b247a117b3a22abb79a2b48e284c2bb2f712f`) |
 
 #### คำสั่งติดตั้ง/ถอนการติดตั้งแบบเงียบ (Silent) และกู้คืนฉุกเฉิน
 ```powershell
 # ติดตั้งหรืออัปเกรดแบบเงียบอัตโนมัติ (Administrator)
-.\PacketWeir-Setup-v0.2.3-x64.exe /S
+.\PacketWeir-Setup-v0.2.4-x64.exe /S
 
 # ถอนการติดตั้งแบบเงียบ (Administrator)
 "C:\Program Files\PacketWeir\uninstall.exe" /S

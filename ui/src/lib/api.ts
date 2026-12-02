@@ -11,6 +11,7 @@ import type {
   HistorySummary,
   InteractiveVerdictChoice,
   InterfaceBinding,
+  LiveFlow,
   NetworkProfileKind,
   PromptScope,
   SecurityAlert,
@@ -25,6 +26,9 @@ import type {
 
 export const api = {
   getSnapshot: () => invoke<TelemetrySnapshot>("get_snapshot"),
+  getWidgetSnapshot: () => invoke<TelemetrySnapshot>("get_widget_snapshot"),
+  getAppIcons: (appIds: number[]) => invoke<Record<number, string>>("get_app_icons", { appIds }),
+  getAppFlows: (appId: number) => invoke<LiveFlow[]>("get_app_flows", { appId }),
   getSettings: () => invoke<EngineSettings>("get_settings"),
   updateSettings: (settings: EngineSettings) => invoke<void>("update_settings", { settings }),
   setEngineMode: (mode: EngineMode) => invoke<void>("set_engine_mode", { mode }),
@@ -97,6 +101,8 @@ export const api = {
 
   onTelemetry: (cb: (snap: TelemetrySnapshot) => void): Promise<UnlistenFn> =>
     listen<TelemetrySnapshot>("telemetry-snapshot", (e) => cb(e.payload)),
+  onPromptsChanged: (cb: () => void): Promise<UnlistenFn> =>
+    listen<void>("prompts-changed", () => cb()),
   onLangChanged: (cb: (lang: string) => void): Promise<UnlistenFn> =>
     listen<string>("lang-changed", (e) => cb(e.payload)),
 };

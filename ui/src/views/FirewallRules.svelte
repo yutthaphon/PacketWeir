@@ -39,8 +39,8 @@
   let { snapshot = null }: { snapshot?: TelemetrySnapshot | null } = $props();
 
   let subTab = $state<SubTab>("list");
-  let rules = $state<FirewallRule[]>([]);
-  let policies = $state<TrafficPolicy[]>([]);
+  let rules = $state.raw<FirewallRule[]>([]);
+  let policies = $state.raw<TrafficPolicy[]>([]);
   let settings = $state<EngineSettings | null>(null);
   let msg = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
@@ -82,7 +82,7 @@
   let simProto = $state<"tcp" | "udp">("tcp");
   let simDir = $state<FlowDirection>("outbound");
   let simBusy = $state(false);
-  let simReport = $state<SimulationReport | null>(null);
+  let simReport = $state.raw<SimulationReport | null>(null);
 
   // Integrated Speed Limit, QoS & Multi-Interface fields inside Rule Builder / Editor
   let formDownKb = $state("");

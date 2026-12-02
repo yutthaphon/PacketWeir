@@ -932,6 +932,8 @@ pub struct TelemetrySnapshot {
     pub speed_history_60s: Vec<SpeedSample>,
     pub apps: Vec<AppLiveStats>,
     pub flows: Vec<LiveFlow>,
+    #[serde(default)]
+    pub total_flow_count: usize,
     pub interfaces: Vec<NetworkInterfaceInfo>,
     pub pending_prompts: Vec<PendingPrompt>,
     pub unread_alert_count: usize,

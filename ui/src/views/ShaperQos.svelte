@@ -23,7 +23,7 @@
   };
 
   let activeSubTab = $state<ShaperSubTab>("policies");
-  let policies = $state<TrafficPolicy[]>([]);
+  let policies = $state.raw<TrafficPolicy[]>([]);
   let settings = $state<EngineSettings | null>(null);
   let globalDownKb = $state("");
   let globalUpKb = $state("");

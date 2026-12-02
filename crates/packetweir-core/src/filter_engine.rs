@@ -294,7 +294,7 @@ impl FilterEngine {
             let client = reqwest::Client::builder()
                 .connect_timeout(std::time::Duration::from_secs(10))
                 .timeout(std::time::Duration::from_secs(45))
-                .user_agent("PacketWeir/0.2.3")
+                .user_agent("PacketWeir/0.2.4")
                 .build()?;
             let resp = client.get(&sub.url_or_path).send().await?.error_for_status()?;
             resp.text().await?

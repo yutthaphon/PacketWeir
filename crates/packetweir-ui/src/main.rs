@@ -17,7 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuil
 use tokio::sync::RwLock;
 use tracing::{info, warn};
 
-pub(crate) const WEBVIEW_DIET_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,TranslateUI --js-flags=--max-old-space-size=96";
+pub(crate) const WEBVIEW_DIET_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,TranslateUI";
 
 static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
 
@@ -240,6 +240,9 @@ fn main() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
+            commands::get_widget_snapshot,
+            commands::get_app_icons,
+            commands::get_app_flows,
             commands::get_settings,
             commands::update_settings,
             commands::set_engine_mode,
@@ -470,18 +473,17 @@ fn main() {
                 });
             }
 
-            // Adaptive Telemetry & Fast Interactive Popup Emitter:
-            // - Checks lightweight `GetPendingPrompts` (~35 bytes JSON) every 400ms so held connections
-            //   pop up the Ask dialog in < 0.4s even while minimized to Zero-RAM System Tray!
-            // - Streams full `GetSnapshot` every ~1.2s ONLY when at least one UI window is open.
+            // Lightweight Prompt Watcher (400ms, ~35 bytes JSON):
+            // - Pops up the standalone Ask dialog in < 0.4s even while minimized to Zero-RAM System Tray.
+            // - Signals open windows via a 0-payload `prompts-changed` event only when pending prompts change.
+            // - Dashboard/Widget telemetry uses visibility-aware, single-in-flight pull polling from JS
+            //   so minimized/occluded WebView2 windows never accumulate ExecuteScript queues in V8!
             let emitter_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let mut interval = tokio::time::interval(Duration::from_millis(400));
-                let mut tick: u64 = 0;
                 let mut last_prompt_sig: Option<(uuid::Uuid, usize)> = None;
                 loop {
                     interval.tick().await;
-                    tick += 1;
                     if QUIT_REQUESTED.load(Ordering::Relaxed) {
                         break;
                     }
@@ -506,13 +508,8 @@ fn main() {
                         }
                     }
 
-                    let has_any_window = !emitter_handle.webview_windows().is_empty();
-                    if has_any_window && (prompt_changed || tick % 3 == 0) {
-                        if let Ok(IpcResponse::Snapshot { snapshot }) =
-                            st.dispatch(IpcRequest::GetSnapshot).await
-                        {
-                            let _ = emitter_handle.emit("telemetry-snapshot", &snapshot);
-                        }
+                    if prompt_changed && !emitter_handle.webview_windows().is_empty() {
+                        let _ = emitter_handle.emit("prompts-changed", ());
                     }
                 }
             });

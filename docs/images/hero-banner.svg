@@ -49,7 +49,7 @@
   <text x="162" y="102" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="46" font-weight="800" fill="#f1f5f9" letter-spacing="-0.5">PacketWeir</text>
   <g transform="translate(425, 72)">
     <rect width="74" height="28" rx="14" fill="#0d2a3d" stroke="#22d3ee" stroke-width="1.2"/>
-    <text x="37" y="19" text-anchor="middle" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#22d3ee">v0.2.3</text>
+    <text x="37" y="19" text-anchor="middle" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#22d3ee">v0.2.4</text>
   </g>
 
   <!-- Subtitle -->

@@ -28,21 +28,85 @@
     onNavigate: (tab: string) => void;
   } = $props();
 
-  let rules = $state<FirewallRule[]>([]);
+  let rules = $state.raw<FirewallRule[]>([]);
   let search = $state("");
   let statusFilter = $state<AppStatusFilter>("all");
   let sortBy = $state<AppSortKey>("speed");
   let sortAsc = $state(false);
   let treeView = $state(false);
 
-  // Per-process flows sub-page controls
+  // Bounded client-side icon cache (fetched once per unseen app_id via api.getAppIcons)
+  let iconMap = $state.raw<Record<number, string>>({});
+  const attemptedIconIds = new Set<number>();
+  let iconFetchInFlight = false;
+
+  // Per-process flows sub-page controls (fetched on-demand via api.getAppFlows)
   let activeProcessId = $state<number | null>(null);
+  let rawAppFlows = $state.raw<LiveFlow[]>([]);
+  let flowsFetchInFlight = false;
   let flowSearch = $state("");
   let showOnlyRemote = $state(true);
   let flowFilter = $state<FlowVerdictFilter>("all");
   let flowSortBy = $state<FlowSortKey>("status");
   let flowSortAsc = $state(false);
   let toast = $state<string | null>(null);
+
+  $effect(() => {
+    const apps = snapshot?.apps;
+    if (!apps || apps.length === 0 || iconFetchInFlight) return;
+    const missing: number[] = [];
+    for (const a of apps) {
+      const aid = a.app.app_id;
+      if (!a.app.icon_png_base64 && !attemptedIconIds.has(aid)) {
+        missing.push(aid);
+        if (missing.length >= 48) break;
+      }
+    }
+    if (missing.length === 0) return;
+    if (attemptedIconIds.size > 600) {
+      attemptedIconIds.clear();
+      iconMap = {};
+    }
+    for (const id of missing) attemptedIconIds.add(id);
+    iconFetchInFlight = true;
+    api
+      .getAppIcons(missing)
+      .then((fetched) => {
+        if (fetched && Object.keys(fetched).length > 0) {
+          iconMap = { ...iconMap, ...fetched };
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        iconFetchInFlight = false;
+      });
+  });
+
+  $effect(() => {
+    const pid = activeProcessId;
+    const _ts = snapshot?.timestamp ?? 0;
+    if (pid === null) {
+      rawAppFlows = [];
+      return;
+    }
+    if (flowsFetchInFlight) return;
+    flowsFetchInFlight = true;
+    api
+      .getAppFlows(pid)
+      .then((list) => {
+        if (activeProcessId === pid) {
+          rawAppFlows = list;
+        }
+      })
+      .catch(() => {
+        if (activeProcessId === pid) {
+          rawAppFlows = (snapshot?.flows ?? []).filter((f) => f.app_id === pid);
+        }
+      })
+      .finally(() => {
+        flowsFetchInFlight = false;
+      });
+  });
 
   async function refreshRules() {
     try {
@@ -443,7 +507,9 @@
 
   let processFlows = $derived.by(() => {
     if (activeProcessId === null) return [];
-    let flows = (snapshot?.flows ?? []).filter((f) => f.app_id === activeProcessId);
+    let flows = rawAppFlows.length > 0
+      ? [...rawAppFlows]
+      : (snapshot?.flows ?? []).filter((f) => f.app_id === activeProcessId);
     if (showOnlyRemote) {
       flows = flows.filter(
         (f) => f.remote_addr !== "0.0.0.0" && f.remote_addr !== "::" && f.remote_addr !== "127.0.0.1"
@@ -526,7 +592,7 @@
           <div>
             <div class="muted" style="font-size:11px;">{tr("แอป / การเชื่อมต่อสด", "Active Apps / Flows")}</div>
             <div class="mono" style="font-size:15px; font-weight:600;">
-              {displayRows.length}/{snapshot?.apps.length ?? 0} {tr("แอป", "apps")} · {snapshot?.flows.length ?? 0} {tr("รายการ", "flows")}
+              {displayRows.length}/{snapshot?.apps.length ?? 0} {tr("แอป", "apps")} · {snapshot?.total_flow_count ?? snapshot?.flows.length ?? 0} {tr("รายการ", "flows")}
             </div>
           </div>
         </div>
@@ -620,6 +686,7 @@
               {@const item = row.item}
               {@const outAction = getDirectionAction(item.app, "outbound")}
               {@const inAction = getDirectionAction(item.app, "inbound")}
+              {@const iconB64 = iconMap[item.app.app_id] ?? item.app.icon_png_base64}
               <tr
                 onclick={() => {
                   activeProcessId = item.app.app_id;
@@ -632,9 +699,9 @@
                     {#if row.depth > 0}
                       <span class="muted mono" style="font-size:11px;">↳</span>
                     {/if}
-                    {#if item.app.icon_png_base64}
+                    {#if iconB64}
                       <img
-                        src={`data:image/png;base64,${item.app.icon_png_base64}`}
+                        src={`data:image/png;base64,${iconB64}`}
                         alt=""
                         width="18"
                         height="18"
@@ -805,9 +872,10 @@
             ← {tr("กลับหน้ารวมแอป", "Back to Live Apps")}
           </button>
           {#if activeProcess}
-            {#if activeProcess.app.icon_png_base64}
+            {@const activeIcon = iconMap[activeProcess.app.app_id] ?? activeProcess.app.icon_png_base64}
+            {#if activeIcon}
               <img
-                src={`data:image/png;base64,${activeProcess.app.icon_png_base64}`}
+                src={`data:image/png;base64,${activeIcon}`}
                 alt=""
                 width="22"
                 height="22"
