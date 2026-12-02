@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default capability for PacketWeir main dashboard and floating mini widget","local":true,"windows":["main","widget","prompt"],"permissions":["core:default","core:window:default","core:window:allow-start-dragging","core:window:allow-close","core:event:default"]}}

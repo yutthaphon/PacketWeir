@@ -1,0 +1,28 @@
+[package]
+name = "packetweir-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver"] }
+anyhow.workspace = true
+chrono.workspace = true
+dashmap.workspace = true
+etherparse.workspace = true
+hickory-proto = "0.24"
+hickory-resolver = { version = "0.24", default-features = false, features = ["tokio-runtime", "dns-over-rustls", "dns-over-https-rustls", "webpki-roots"] }
+ipnet.workspace = true
+maxminddb.workspace = true
+packetweir-proto.workspace = true
+packetweir-sys.workspace = true
+parking_lot.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+socket2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true

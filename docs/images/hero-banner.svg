@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070c14"/>
+      <stop offset="55%" stop-color="#0c1524"/>
+      <stop offset="100%" stop-color="#09131f"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx="18%" cy="35%" r="42%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowR" cx="85%" cy="65%" r="40%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e2f47" stroke-width="0.7" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" rx="16" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="16" fill="url(#grid)"/>
+  <rect width="1200" height="300" rx="16" fill="url(#glowL)"/>
+  <rect width="1200" height="300" rx="16" fill="url(#glowR)"/>
+  <rect x="1" y="1" width="1198" height="298" rx="15" stroke="#1f3654" stroke-width="1.5"/>
+
+  <!-- Subtle live waveform decoration on right -->
+  <g opacity="0.55">
+    <path d="M 760 220 C 810 190, 845 140, 895 155 C 945 170, 975 95, 1025 110 C 1075 125, 1110 75, 1165 88" stroke="#22d3ee" stroke-width="2.5" fill="none"/>
+    <path d="M 760 220 C 810 190, 845 140, 895 155 C 945 170, 975 95, 1025 110 C 1075 125, 1110 75, 1165 88 L 1165 255 L 760 255 Z" fill="#22d3ee" fill-opacity="0.08"/>
+    <path d="M 760 238 C 820 228, 860 195, 915 205 C 970 215, 1015 168, 1065 180 C 1115 192, 1135 162, 1165 168" stroke="#10b981" stroke-width="2" fill="none"/>
+    <circle cx="1025" cy="110" r="4.5" fill="#22d3ee"/>
+    <circle cx="1065" cy="180" r="4" fill="#10b981"/>
+  </g>
+
+  <!-- Emblem Shield -->
+  <g transform="translate(56, 62)">
+    <rect width="84" height="84" rx="18" fill="#0d1b2e" stroke="#22d3ee" stroke-width="1.8"/>
+    <path d="M42 14 L66 24 V44 C66 57.5 55.6 67.6 42 72 C28.4 67.6 18 57.5 18 44 V24 Z" fill="#0b2436" stroke="url(#accent)" stroke-width="2.6"/>
+    <path d="M30 42 L40 52 L56 32" stroke="#22d3ee" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+
+  <!-- Title & Version -->
+  <text x="162" y="102" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="46" font-weight="800" fill="#f1f5f9" letter-spacing="-0.5">PacketWeir</text>
+  <g transform="translate(425, 72)">
+    <rect width="74" height="28" rx="14" fill="#0d2a3d" stroke="#22d3ee" stroke-width="1.2"/>
+    <text x="37" y="19" text-anchor="middle" font-family="Consolas, monospace" font-size="14" font-weight="700" fill="#22d3ee">v0.2.3</text>
+  </g>
+
+  <!-- Subtitle -->
+  <text x="164" y="138" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#94a3b8">
+    Open-Source Windows Firewall · Per-App Bandwidth Shaper · 5-Band QoS · Multi-WAN · Split DNS &amp; Adblock
+  </text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(56, 185)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="166" height="32" rx="8" fill="#0e2236" stroke="#22d3ee" stroke-opacity="0.5"/>
+    <text x="83" y="21" text-anchor="middle" fill="#67e8f9">Rust + Tauri v2 + Svelte 5</text>
+
+    <rect x="178" y="0" width="194" height="32" rx="8" fill="#0d2621" stroke="#10b981" stroke-opacity="0.5"/>
+    <text x="275" y="21" text-anchor="middle" fill="#6ee7b7">Kernel WFP + Selective WinDivert</text>
+
+    <rect x="384" y="0" width="174" height="32" rx="8" fill="#181c36" stroke="#818cf8" stroke-opacity="0.5"/>
+    <text x="471" y="21" text-anchor="middle" fill="#c7d2fe">Zero-RAM Tray (0 MB GUI)</text>
+
+    <rect x="570" y="0" width="164" height="32" rx="8" fill="#261c12" stroke="#f59e0b" stroke-opacity="0.5"/>
+    <text x="652" y="21" text-anchor="middle" fill="#fcd34d">100% Free · GPL-3.0</text>
+  </g>
+
+  <!-- Bottom tagline -->
+  <text x="58" y="258" font-family="Consolas, Segoe UI, monospace" font-size="12.5" fill="#64748b">
+    True Packet-Hold Ask Mode  ·  RFC 7323 TCP rwnd Shaper  ·  10-Stage Rule Simulator  ·  Game / Anti-Cheat Safe Mode  ·  TH / EN UI
+  </text>
+</svg>

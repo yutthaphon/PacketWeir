@@ -1,0 +1,409 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type {
+    EngineMode,
+    EngineSettings,
+    InterfaceFailMode,
+    NetworkProfileKind,
+    SystemConfigBackup,
+    TelemetrySnapshot,
+  } from "../lib/types";
+  import { api } from "../lib/api";
+  import { formatUptime } from "../lib/format";
+  import { APP_VERSION, engineModeLabel, profileLabel, tr } from "../lib/i18n.svelte";
+
+  type SettingsSubTab = "general" | "diagnostics" | "backup";
+
+  let {
+    snapshot,
+    onOpenWizard,
+  }: {
+    snapshot: TelemetrySnapshot | null;
+    onOpenWizard?: () => void;
+  } = $props();
+
+  let activeSubTab = $state<SettingsSubTab>("general");
+  let settings = $state<EngineSettings | null>(null);
+  let autostart = $state(false);
+  let backupJson = $state("");
+  let msg = $state<string | null>(null);
+  let errorMsg = $state<string | null>(null);
+
+  async function refresh() {
+    errorMsg = null;
+    try {
+      const [st, auto] = await Promise.all([api.getSettings(), api.getAutostart()]);
+      settings = st;
+      autostart = auto;
+    } catch (e) {
+      errorMsg = tr(`โหลดการตั้งค่าระบบไม่สำเร็จ: ${e}`, `Failed to load system settings: ${e}`);
+    }
+  }
+
+  onMount(refresh);
+
+  async function toggleAutostart() {
+    const next = !autostart;
+    try {
+      await api.setAutostart(next);
+      autostart = next;
+      msg = next
+        ? tr(
+            "เปิดเริ่มทำงานอัตโนมัติพร้อม Windows แล้ว (รันพับลง System Tray 0 MB RAM)",
+            "Enabled auto-start with Windows (minimized to Zero-RAM System Tray)"
+          )
+        : tr("ปิดเริ่มทำงานอัตโนมัติพร้อม Windows แล้ว", "Disabled auto-start with Windows");
+      await refresh();
+    } catch (e) {
+      errorMsg = tr(`ตั้งค่า Auto-Start ไม่สำเร็จ: ${e}`, `Failed to configure Auto-Start: ${e}`);
+    }
+  }
+
+  async function updateDefaultFailMode(mode: InterfaceFailMode) {
+    if (!settings) return;
+    const next: EngineSettings = { ...settings, default_interface_fail_mode: mode };
+    await api.updateSettings(next);
+    settings = next;
+    msg = tr(
+      `บันทึกค่าเริ่มต้นเมื่อสายเน็ตเสริมหลุดเป็น ${mode === "auto_failover" ? "Auto-Failover" : "Strict Kill-Switch"} แล้ว`,
+      `Saved default disconnect fallback as ${mode === "auto_failover" ? "Auto-Failover" : "Strict Kill-Switch"}`
+    );
+  }
+
+  async function setMode(mode: EngineMode) {
+    await api.setEngineMode(mode);
+    msg = tr(
+      `สลับโหมดเอนจินเป็น ${engineModeLabel(mode)} แล้ว`,
+      `Switched engine mode to ${engineModeLabel(mode)}`
+    );
+    await refresh();
+  }
+
+  async function setProfile(profile: NetworkProfileKind) {
+    await api.setActiveProfile(profile);
+    msg = tr(
+      `สลับโปรไฟล์เครือข่ายเป็น ${profileLabel(profile)} แล้ว`,
+      `Switched network profile to ${profileLabel(profile)}`
+    );
+    await refresh();
+  }
+
+  async function toggleAutoProfile() {
+    if (!settings) return;
+    const next = { ...settings, auto_profile_switch: !settings.auto_profile_switch };
+    await api.updateSettings(next);
+    settings = next;
+  }
+
+  async function importWinFw() {
+    const count = await api.importWindowsFirewallRules();
+    msg = tr(
+      `ดึงกฎจาก Windows Firewall เดิมเข้ามา ${count} รายการแล้ว`,
+      `Imported ${count} rules from Windows Firewall`
+    );
+  }
+
+  async function doExport() {
+    const data = await api.exportBackup();
+    backupJson = JSON.stringify(data, null, 2);
+    msg = tr("ส่งออกการตั้งค่าและกฎทั้งหมดเป็น JSON แล้ว", "Exported all settings and rules as JSON");
+  }
+
+  async function doImport() {
+    try {
+      const parsed: SystemConfigBackup = JSON.parse(backupJson);
+      await api.importBackup(parsed);
+      msg = tr(
+        `นำเข้าการตั้งค่าสำเร็จ (${parsed.rules.length} กฎ, ${parsed.policies.length} นโยบาย)`,
+        `Imported backup successfully (${parsed.rules.length} rules, ${parsed.policies.length} policies)`
+      );
+      await refresh();
+    } catch (e) {
+      errorMsg = tr(`JSON ไม่ถูกต้อง: ${e}`, `Invalid JSON: ${e}`);
+    }
+  }
+
+  async function doInstallService() {
+    try {
+      await api.installAndStartService();
+      msg = tr(
+        "ส่งคำขอติดตั้งและเริ่ม PacketWeirService (UAC Admin) แล้ว",
+        "Requested PacketWeirService installation & startup (UAC Admin)"
+      );
+    } catch (e) {
+      errorMsg = tr(`ไม่สามารถเรียกติดตั้ง Service: ${e}`, `Unable to invoke Service installer: ${e}`);
+    }
+  }
+
+  async function doPanicReset() {
+    await api.panicReset();
+    msg = tr(
+      "Emergency Panic Reset สำเร็จ — ล้างกฎ WFP และปลด WinDivert คืนค่าเน็ตปกติแล้ว!",
+      "Emergency Panic Reset completed — cleared all WFP filters and unloaded WinDivert!"
+    );
+    await refresh();
+  }
+</script>
+
+<div class="view-shell">
+  <!-- Sub-Tabs -->
+  <div class="subtabs">
+    <button
+      class="subtab-btn {activeSubTab === 'general' ? 'active' : ''}"
+      onclick={() => (activeSubTab = "general")}
+    >
+      ⚙ {tr("ทั่วไป & โหมดทำงาน", "General & Engine Mode")}
+    </button>
+    <button
+      class="subtab-btn {activeSubTab === 'diagnostics' ? 'active' : ''}"
+      onclick={() => (activeSubTab = "diagnostics")}
+    >
+      🩺 {tr("สถานะระบบ & Service", "Diagnostics & Service")}
+    </button>
+    <button
+      class="subtab-btn {activeSubTab === 'backup' ? 'active' : ''}"
+      onclick={() => (activeSubTab = "backup")}
+    >
+      💾 {tr("สำรองข้อมูล & นำเข้ากฎ", "Backup & Import")}
+    </button>
+    <span class="badge cyan mono" style="margin-left:auto;">PacketWeir v{APP_VERSION}</span>
+  </div>
+
+  {#if errorMsg}
+    <div class="badge rose" style="padding:6px 10px;">✕ {errorMsg}</div>
+  {/if}
+  {#if msg}
+    <div class="badge green" style="padding:6px 10px;">✓ {msg}</div>
+  {/if}
+
+  {#if activeSubTab === "general"}
+    <div class="view-scroll">
+      <!-- Startup, Onboarding & Default Multi-Interface Fallback -->
+      <div class="card col" style="border-color:rgba(34, 211, 238, 0.35);">
+        <strong>
+          🚀 {tr("การเริ่มทำงานพร้อม Windows & ค่าเริ่มต้น (Auto-Start, Setup Wizard & Fallback)", "Startup, Onboarding Wizard & Default Fallback")}
+        </strong>
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <label class="row" style="cursor:pointer;">
+            <input type="checkbox" checked={autostart} onchange={toggleAutostart} />
+            <span>
+              <strong>{tr("เปิด PacketWeir อัตโนมัติเมื่อเปิดเครื่อง Windows", "Start PacketWeir automatically with Windows")}</strong>
+              <span class="muted" style="font-size:11px;">
+                {tr(" (รันแบบ --minimized ใน System Tray ใช้ RAM GUI 0 MB)", " (runs --minimized in System Tray with 0 MB GUI RAM)")}
+              </span>
+            </span>
+          </label>
+          <div class="row" style="gap:6px;">
+            {#if onOpenWizard}
+              <button class="sm primary" onclick={onOpenWizard}>🧭 {tr("เปิด Setup Wizard ตั้งค่าใหม่", "Reopen Setup Wizard")}</button>
+            {/if}
+          </div>
+        </div>
+
+        {#if settings}
+          <div class="row" style="justify-content:space-between; flex-wrap:wrap; margin-top:4px;">
+            <span style="font-size:12px;">
+              <strong>🔀 {tr("ค่าเริ่มต้นเมื่อสายเน็ตเสริมหลุด (Multi-Interface Fallback):", "Default Multi-Interface Fallback on NIC Drop:")}</strong>
+            </span>
+            <select
+              value={settings.default_interface_fail_mode ?? "auto_failover"}
+              onchange={(e) => updateDefaultFailMode(e.currentTarget.value as InterfaceFailMode)}
+              style="min-width:290px;"
+            >
+              <option value="auto_failover">
+                {tr("Auto-Failover — สลับกลับเน็ตหลักอัตโนมัติ (แนะนำ)", "Auto-Failover — Reroute to default NIC (Recommended)")}
+              </option>
+              <option value="strict_kill_switch">
+                {tr("Strict Kill-Switch — ตัดเน็ตโปรแกรมนั้นห้ามรั่ว", "Strict Kill-Switch — Block traffic (No leak)")}
+              </option>
+            </select>
+          </div>
+        {/if}
+      </div>
+
+      <!-- Engine Mode & Game / Anti-Cheat Safe Mode -->
+      <div class="card col">
+        <strong>{tr("โหมดการทำงานของเอนจิน (Engine Mode & Game / Anti-Cheat Safe Mode)", "Engine Mode & Game / Anti-Cheat Safe Mode")}</strong>
+        <div class="row" style="flex-wrap:wrap; gap:8px;">
+          <button
+            class={settings?.mode === "standard_full" ? "primary" : ""}
+            onclick={() => setMode("standard_full")}
+          >
+            ⚡ {tr("โหมดเต็มระบบ (WFP + Selective WinDivert ครบทุกฟีเจอร์)", "Standard Full Mode (WFP + Selective WinDivert)")}
+          </button>
+          <button
+            class={settings?.mode === "game_safe_wfp_only" ? "success" : ""}
+            onclick={() => setMode("game_safe_wfp_only")}
+          >
+            🛡 {tr("โหมดเกมปลอดภัย / Anti-Cheat Safe (ใช้ WFP แท้ 100% + ถอด WinDivert)", "Game / Anti-Cheat Safe Mode (100% Native WFP, WinDivert Unloaded)")}
+          </button>
+          <button
+            class={settings?.mode === "paused" ? "danger" : ""}
+            onclick={() => setMode("paused")}
+          >
+            ⏸ {tr("พักการกรองชั่วคราว (Pause)", "Pause Filtering")}
+          </button>
+        </div>
+      </div>
+
+      <!-- Network Profiles -->
+      <div class="card col">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap;">
+          <strong>{tr("โปรไฟล์เครือข่าย (Network Profiles)", "Network Profiles")}</strong>
+          {#if settings}
+            <label class="row" style="cursor:pointer;">
+              <input type="checkbox" checked={settings.auto_profile_switch} onchange={toggleAutoProfile} />
+              {tr("สลับโปรไฟล์อัตโนมัติตามชนิดอินเทอร์เน็ต (Home / Metered Hotspot / Public)", "Auto-switch profile by network type (Home / Metered Hotspot / Public)")}
+            </label>
+          {/if}
+        </div>
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          {#each (["home", "metered", "public", "gaming"] as NetworkProfileKind[]) as prof}
+            <button
+              class={settings?.active_profile === prof ? "primary" : ""}
+              onclick={() => setProfile(prof)}
+            >
+              {profileLabel(prof)}
+            </button>
+          {/each}
+        </div>
+      </div>
+    </div>
+  {:else if activeSubTab === "diagnostics"}
+    <div class="view-scroll">
+      <!-- System Diagnostics & Resource Footprint -->
+      <div class="card col">
+        <div class="row" style="justify-content:space-between;">
+          <strong>{tr("สถานะระบบ & การใช้ทรัพยากร (Diagnostics & Zero-RAM Architecture)", "System Diagnostics & Zero-RAM Architecture")}</strong>
+          <button class="sm" onclick={refresh}>↻ {tr("รีเฟรช", "Refresh")}</button>
+        </div>
+        {#if snapshot}
+          {@const st = snapshot.status}
+          <div class="diag-grid mono">
+            <div class="diag-item">
+              <span class="muted">{tr("ระดับสิทธิ์:", "Privilege:")}</span>
+              <span class="badge {st.privilege === 'administrator' ? 'green' : 'amber'}">
+                {st.privilege === "administrator"
+                  ? tr("ผู้ดูแลระบบ (Kernel เต็มรูปแบบ)", "ADMINISTRATOR (Full Kernel)")
+                  : tr("ผู้ใช้ทั่วไป (โหมดมอนิเตอร์)", "STANDARD USER (Live Monitor)")}
+              </span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">{tr("การเชื่อมต่อ Service IPC:", "Service IPC:")}</span>
+              <span>
+                {st.connected_via_service_ipc
+                  ? tr("เชื่อมต่อแล้ว (SYSTEM Service)", "Connected (SYSTEM Service)")
+                  : tr("เอนจินในตัว (In-Process)", "In-Process Embedded Engine")}
+              </span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">{tr("ไฟร์วอลล์ WFP:", "WFP Firewall:")}</span>
+              <span class="badge {st.wfp_active ? 'green' : 'muted'}">
+                {st.wfp_active ? tr("ทำงานอยู่ (Dynamic Dead-Man)", "ACTIVE (Dynamic Dead-Man)") : tr("สแตนด์บาย", "STANDBY")}
+              </span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">{tr("ไดรเวอร์ WinDivert:", "WinDivert Driver:")}</span>
+              <span class="badge {st.windivert_active ? 'cyan' : 'muted'}">
+                {st.windivert_active
+                  ? tr("กำลังทำงาน", "ACTIVE")
+                  : st.windivert_available
+                    ? tr("พร้อมใช้ (ถอดพักไว้)", "READY (Unloaded)")
+                    : tr("ไม่พบไฟล์ไดรเวอร์", "NOT FETCHED")}
+              </span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">{tr("Local DNS Proxy:", "Local DNS Proxy:")}</span>
+              <span>{st.dns_proxy_addr ?? tr("ปิดอยู่", "OFF")}</span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">GeoIP / ASN MMDB:</span>
+              <span>
+                {tr("ประเทศ", "Country")}: {st.geoip_loaded ? "MMDB" : tr("ในตัว", "Built-in")} · ASN: {st.asn_loaded ? "MMDB" : tr("ในตัว", "Built-in")}
+              </span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">{tr("RAM เอนจิน / เวลาทำงาน:", "Engine RAM / Uptime:")}</span>
+              <span style="color:var(--emerald);">{(st.process_ram_kb / 1024).toFixed(1)} MB · {formatUptime(st.uptime_secs)}</span>
+            </div>
+            <div class="diag-item">
+              <span class="muted">{tr("โหมด Zero-RAM Tray:", "Zero-RAM Tray Mode:")}</span>
+              <span style="color:var(--cyan);">
+                {tr("เปิดใช้งาน (ปิดหน้าต่าง = คืน RAM GUI 0 MB)", "Active (closing window destroys WebView2 → 0 MB)")}
+              </span>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      <!-- Background Service & Emergency Fail-Safe -->
+      <div class="card row" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div class="col" style="gap:3px;">
+          <strong>{tr("เซอร์วิสพื้นหลัง Windows & รีเซ็ตฉุกเฉิน (Service & Panic Fail-Safe)", "Windows Background Service & Emergency Fail-Safe")}</strong>
+          <span class="muted" style="font-size:11.5px;">
+            {tr(
+              "ติดตั้ง packetweir-service.exe ให้รันสิทธิ์ SYSTEM ตั้งแต่บูตเครื่อง หรือกด Panic Reset เพื่อล้างกฎทั้งหมดทันทีหากเน็ตติดขัด",
+              "Install packetweir-service.exe as a SYSTEM boot service, or trigger Panic Reset to purge all filters instantly."
+            )}
+          </span>
+        </div>
+        <div class="row" style="gap:8px;">
+          <button class="primary" onclick={doInstallService}>⚙ {tr("ติดตั้ง & เริ่ม Service (Admin)", "Install & Start Service (Admin)")}</button>
+          <button class="danger" onclick={doPanicReset}>🚨 {tr("รีเซ็ตฉุกเฉิน (Panic Reset)", "Emergency Panic Reset")}</button>
+        </div>
+      </div>
+    </div>
+  {:else}
+    <div class="view-scroll">
+      <!-- Import Windows Firewall -->
+      <div class="card row" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div class="col" style="gap:3px;">
+          <strong>📥 {tr("นำเข้ากฎจาก Windows Defender Firewall เดิม", "Import Existing Windows Defender Firewall Rules")}</strong>
+          <span class="muted" style="font-size:11.5px;">
+            {tr(
+              "อ่านกฎอนุญาต/บล็อกรายโปรแกรมที่เคยตั้งไว้ใน Windows Firewall แล้วนำเข้ามาเป็นกฎของ PacketWeir โดยอัตโนมัติ",
+              "Reads existing per-app Allow/Block rules from Windows Defender Firewall and converts them into PacketWeir rules."
+            )}
+          </span>
+        </div>
+        <button class="primary" onclick={importWinFw}>📥 {tr("ดึงกฎ Windows Firewall", "Import Windows Firewall")}</button>
+      </div>
+
+      <!-- JSON Backup Export / Import -->
+      <div class="card col">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap;">
+          <strong>{tr("สำรองและกู้คืนกฎทั้งหมด (Backup Export / Import JSON)", "Backup & Restore Configuration (JSON)")}</strong>
+          <div class="row" style="gap:6px;">
+            <button class="sm primary" onclick={doExport}>{tr("ส่งออก JSON", "Export JSON")}</button>
+            <button class="sm success" onclick={doImport} disabled={!backupJson.trim()}>{tr("นำเข้า JSON", "Import JSON")}</button>
+          </div>
+        </div>
+        <textarea
+          rows="14"
+          class="mono"
+          style="width:100%; font-size:11px; resize:vertical;"
+          placeholder={tr("กด ส่งออก JSON เพื่อสำรอง หรือวาง JSON ที่นี่แล้วกด นำเข้า JSON...", "Click Export JSON to back up, or paste JSON here and click Import JSON...")}
+          bind:value={backupJson}
+        ></textarea>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .diag-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    font-size: 12px;
+  }
+  .diag-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+</style>

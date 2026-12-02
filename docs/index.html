@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PacketWeir — Open-Source Windows Firewall, Bandwidth Shaper, Multi-WAN &amp; Privacy Suite</title>
+    <meta
+      name="description"
+      content="Open-source (GPL-3.0) Windows Application Firewall, Per-App Bandwidth Shaper, 5-Band QoS, Multi-Interface Router, Per-App Split DNS Proxy, Adblock Engine & Usage Monitor built in Rust + Tauri v2 + Svelte 5."
+    />
+    <meta property="og:title" content="PacketWeir — Open-Source Windows Firewall, Shaper & Multi-WAN Suite" />
+    <meta
+      property="og:description"
+      content="Kernel WFP Firewall, RFC 7323 TCP rwnd Shaper, 5-Band DSCP QoS, Multi-WAN Smart Failover, Split DNS & Brave adblock-rust in a Zero-RAM Tray Windows suite."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://yutthaphon.github.io/PacketWeir/" />
+    <meta property="og:image" content="https://yutthaphon.github.io/PacketWeir/images/live-monitor-en.png" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="brand" href="#top">
+          <img src="favicon.svg" alt="" />
+          <span>PacketWeir</span>
+          <span class="version-pill brand-ver">v0.2.3</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#showcase" data-en="Showcase" data-th="ตัวอย่างหน้าจอ">Showcase</a>
+          <a href="#features" data-en="Capabilities" data-th="ความสามารถ">Capabilities</a>
+          <a href="#compare" data-en="Comparison" data-th="ตารางเปรียบเทียบ">Comparison</a>
+          <a href="#architecture" data-en="Architecture" data-th="สถาปัตยกรรม">Architecture</a>
+          <a href="#download" data-en="Download" data-th="ดาวน์โหลด">Download</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button
+            id="lang-toggle-btn"
+            type="button"
+            class="btn lang-toggle"
+            aria-label="Switch Language"
+          >
+            🌐 English (EN)
+          </button>
+          <a
+            class="btn btn-sm nav-github"
+            href="https://github.com/yutthaphon/PacketWeir"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+          <a
+            class="btn btn-primary btn-sm"
+            href="https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe"
+            data-en="⬇ Setup v0.2.3"
+            data-th="⬇ ติดตั้ง v0.2.3"
+          >
+            ⬇ Setup v0.2.3
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Workbench Split Hero -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="hero-tags">
+              <span class="tag tag-cyan">Windows 10 / 11 x64</span>
+              <span class="tag tag-emerald">GPL-3.0 Open Source</span>
+              <span class="tag">Rust · Tauri v2 · Svelte 5</span>
+            </div>
+
+            <h1 class="hero-title">
+              <span data-en="One kernel-grade network suite for" data-th="คุมไฟร์วอลล์ สปีด แยกสายเน็ต และ Adblock ในโปรแกรมเดียวบน">One kernel-grade network suite for</span>
+              <span class="accent" data-en="Windows power users." data-th="Windows แบบโอเพนซอร์ส">Windows power users.</span>
+            </h1>
+
+            <p
+              class="hero-lead"
+              data-en="PacketWeir combines a Kernel WFP Application Firewall, RFC 7323 Per-App Bandwidth Shaper, 5-Band DSCP QoS, Multi-WAN Interface Router with Smart Quality Auto-Failover, Per-App Split DNS Proxy, and Brave adblock-rust — built with a Zero-RAM Tray architecture and 100% open source."
+              data-th="PacketWeir รวมไฟร์วอลล์ระดับ Kernel WFP, ตัวจำกัดความเร็วรายแอปแบบ RFC 7323 rwnd, จัดลำดับ QoS 5 ระดับ + DSCP, ระบบแยกสายเน็ต Multi-WAN พร้อมสลับสายอัตโนมัติ, Split DNS Proxy รายโปรแกรม และเอนจิน Brave adblock-rust ไว้ในชุดเดียวที่เบามาก ปิดหน้าต่างคืน RAM 0 MB และเปิดโค้ด 100%"
+            >
+              PacketWeir combines a Kernel WFP Application Firewall, RFC 7323 Per-App Bandwidth Shaper, 5-Band DSCP QoS, Multi-WAN Interface Router with Smart Quality Auto-Failover, Per-App Split DNS Proxy, and Brave adblock-rust — built with a Zero-RAM Tray architecture and 100% open source.
+            </p>
+
+            <div class="hero-ctas">
+              <a
+                class="btn btn-primary"
+                href="https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe"
+                data-en="⬇ Download Setup v0.2.3 (23.6 MB)"
+                data-th="⬇ ดาวน์โหลดตัวติดตั้ง v0.2.3 (23.6 MB)"
+              >
+                ⬇ Download Setup v0.2.3 (23.6 MB)
+              </a>
+              <a
+                class="btn"
+                href="https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-v0.2.3-win64.zip"
+                data-en="Portable ZIP (22.9 MB)"
+                data-th="ชุดพกพา ZIP (22.9 MB)"
+              >
+                Portable ZIP (22.9 MB)
+              </a>
+              <a
+                class="btn btn-emerald"
+                href="https://github.com/yutthaphon/PacketWeir"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-en="Source Code ↗"
+                data-th="ดูซอร์สโค้ด ↗"
+              >
+                Source Code ↗
+              </a>
+            </div>
+
+            <div class="hero-meta">
+              <span data-en="✓ Dynamic WFP Dead-Man's Switch" data-th="✓ Dynamic WFP ล้างกฎอัตโนมัติเมื่อหยุดทำงาน">✓ Dynamic WFP Dead-Man's Switch</span>
+              <span data-en="✓ Game / Anti-Cheat Safe Mode" data-th="✓ โหมดเกมปลอดภัยถอด WinDivert ทันที">✓ Game / Anti-Cheat Safe Mode</span>
+              <span data-en="✓ Live TH / EN Interface" data-th="✓ สลับภาษาไทย / อังกฤษสด 100%">✓ Live TH / EN Interface</span>
+            </div>
+          </div>
+
+          <figure class="hero-figure">
+            <img
+              src="images/live-monitor-en.png"
+              data-img-base="live-monitor"
+              alt="PacketWeir Live Monitor Interface"
+              width="1280"
+              height="820"
+            />
+            <figcaption>
+              <span data-en="PacketWeir v0.2.3 — Live Monitor & Authenticode Inspector" data-th="PacketWeir v0.2.3 — หน้า Live Monitor และตรวจสอบลายเซ็นดิจิทัล">PacketWeir v0.2.3 — Live Monitor &amp; Authenticode Inspector</span>
+              <span>1280 × 820 · Svelte 5 + Canvas 2D</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Honest Measured Engineering Proof Strip -->
+      <section class="metrics-strip" aria-label="Measured Engineering Specifications">
+        <div class="container metrics-grid">
+          <div class="metric-cell">
+            <span class="metric-val">0 MB</span>
+            <span class="metric-label" data-en="WebView2 GUI RAM when closed to Tray" data-th="RAM ฝั่งหน้าต่างเมื่อพับลง System Tray">WebView2 GUI RAM when closed to Tray</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-val">~101 kB</span>
+            <span class="metric-label" data-en="Gzipped UI JavaScript bundle (Svelte 5)" data-th="ขนาด JS หน้าเว็บหลังบีบอัด (Svelte 5)">Gzipped UI JavaScript bundle (Svelte 5)</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-val">10-Stage</span>
+            <span class="metric-label" data-en="Deterministic Rule & DNS Simulator" data-th="ระบบจำลองและไล่เหตุผลการบล็อก 10 ด่าน">Deterministic Rule &amp; DNS Simulator</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-val">5-Band</span>
+            <span class="metric-label" data-en="DSCP Priority QoS + RFC 7323 rwnd Cap" data-th="จัดลำดับ QoS 5 ระดับ + คุมสปีด rwnd">DSCP Priority QoS + RFC 7323 rwnd Cap</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-val">34 / 34</span>
+            <span class="metric-label" data-en="Passing Rust workspace unit & IPC tests" data-th="ชุดทดสอบอัตโนมัติ Rust & IPC ผ่านครบ">Passing Rust workspace unit &amp; IPC tests</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive 6-Tab Screenshot Workbench -->
+      <section class="section" id="showcase">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker" data-en="Interactive Tour" data-th="สำรวจหน้าจอจริง">Interactive Tour</div>
+              <h2 class="section-title" data-en="Inspect every workspace module" data-th="เจาะลึกแต่ละโมดูลของ PacketWeir v0.2.3">Inspect every workspace module</h2>
+            </div>
+            <p
+              class="section-desc"
+              data-en="Toggle the language switcher in the header to view every screenshot live in either English or Thai UI — matching PacketWeir's real bilingual desktop experience."
+              data-th="ลองกดปุ่มสลับภาษาที่มุมขวาบนได้เลย — ทั้งข้อความหน้าเว็บและภาพหน้าจอโปรแกรมทั้งหมดจะสลับระหว่างภาษาไทยและภาษาอังกฤษทันทีเหมือนใช้งานจริง"
+            >
+              Toggle the language switcher in the header to view every screenshot live in either English or Thai UI — matching PacketWeir's real bilingual desktop experience.
+            </p>
+          </div>
+
+          <div class="workbench-tabs" role="tablist" aria-label="PacketWeir Modules">
+            <button type="button" class="wb-tab" role="tab" aria-selected="true" data-tab="live" data-en="📊 Live Monitor" data-th="📊 Live Monitor">📊 Live Monitor</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-tab="rules" data-en="🛡 Firewall & Edit Mode" data-th="🛡 กฎไฟร์วอลล์ & แก้ไข">🛡 Firewall &amp; Edit Mode</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-tab="simulator" data-en="🔍 10-Stage Simulator" data-th="🔍 จำลองกฎ 10 ด่าน">🔍 10-Stage Simulator</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-tab="multiwan" data-en="🔀 Multi-WAN & Failover" data-th="🔀 แยกสายเน็ต & Failover">🔀 Multi-WAN &amp; Failover</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-tab="dns" data-en="🌐 Split DNS & Adblock" data-th="🌐 Split DNS & Adblock">🌐 Split DNS &amp; Adblock</button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" data-tab="prompt" data-en="⏸ Packet-Hold Ask Mode" data-th="⏸ Ask Mode กักแพ็กเก็ต">⏸ Packet-Hold Ask Mode</button>
+          </div>
+
+          <div class="workbench-stage">
+            <figure class="workbench-frame">
+              <img
+                id="wb-image"
+                src="images/live-monitor-en.png"
+                data-img-base="live-monitor"
+                alt="PacketWeir module screenshot"
+                width="1280"
+                height="820"
+              />
+            </figure>
+
+            <aside class="workbench-notes">
+              <h3 id="wb-title">Live Monitor, Authenticode Trust &amp; Instant Sort Filters</h3>
+              <p id="wb-desc"></p>
+              <ul id="wb-bullets" class="spec-list"></ul>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7 Technical Capability Pillars -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker" data-en="Engineering Scope" data-th="ความสามารถหลักทั้ง 7 ด้าน">Engineering Scope</div>
+              <h2 class="section-title" data-en="Built from the Windows network stack up" data-th="ออกแบบเจาะลึกตั้งแต่ระดับ Kernel Windows ถึงหน้าจอใช้งาน">Built from the Windows network stack up</h2>
+            </div>
+            <p
+              class="section-desc"
+              data-en="Every subsystem uses native Windows APIs and modern Rust crates without heavy Electron runtimes, background telemetry, or subscription paywalls."
+              data-th="ทุกโมดูลทำงานด้วย Windows Native API และ Rust ประสิทธิภาพสูง ไม่มี Electron กิน RAM ไม่แอบเก็บข้อมูล และไม่มีฟีเจอร์ล็อกหลังกำแพงจ่ายเงิน"
+            >
+              Every subsystem uses native Windows APIs and modern Rust crates without heavy Electron runtimes, background telemetry, or subscription paywalls.
+            </p>
+          </div>
+
+          <div class="pillars-grid">
+            <article class="pillar-card span-2">
+              <span class="pillar-num">01 · FIREWALL &amp; ASK-HOLD QUEUE</span>
+              <h3 data-en="Kernel WFP Firewall, Isolated svchost SIDs & In-RAM Packet Hold" data-th="ไฟร์วอลล์ Kernel WFP, แยก svchost SID และคิวกักแพ็กเก็ตใน RAM">Kernel WFP Firewall, Isolated svchost SIDs &amp; In-RAM Packet Hold</h3>
+              <p
+                data-en="Filter individual executables, isolated Windows Services under svchost.exe (real LookupAccountNameW Service SIDs), UWP Store packages, GeoIP countries, and spawned child processes. Edit every rule in place — multi-port remote/local specs, CIDR & IP ranges, schedules, and priority order (1–100) — while Ask Mode holds initial packets in RAM with zero data leak."
+                data-th="แยกคุมราย .exe, แยก Windows Service ภายใต้ svchost.exe ด้วย Service SID จริง, แอป UWP, กรองประเทศ GeoIP และสืบทอดกฎสู่โปรเซสลูก พร้อมแก้ไขกฎเดิมได้ครบทุกฟิลด์ (หลายพอร์ต, CIDR/ช่วง IP, เวลา, Priority) และ Ask Mode กักแพ็กเก็ตแรกไว้ใน RAM ไม่ให้ข้อมูลรั่ว"
+              >
+                Filter individual executables, isolated Windows Services under svchost.exe (real LookupAccountNameW Service SIDs), UWP Store packages, GeoIP countries, and spawned child processes. Edit every rule in place — multi-port remote/local specs, CIDR &amp; IP ranges, schedules, and priority order (1–100) — while Ask Mode holds initial packets in RAM with zero data leak.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">WFP ALE v4/v6</span>
+                <span class="chip">svchost Service SID</span>
+                <span class="chip">Allow Until Exit</span>
+                <span class="chip">Parent → Child</span>
+              </div>
+            </article>
+
+            <article class="pillar-card">
+              <span class="pillar-num">02 · SHAPER &amp; QOS</span>
+              <h3 data-en="Per-App Speed Caps & 5-Band DSCP QoS" data-th="จำกัดสปีดรายแอป & QoS 5 ระดับ">Per-App Speed Caps &amp; 5-Band DSCP QoS</h3>
+              <p
+                data-en="Dedicated non-blocking pw-pacer Token Bucket thread for uploads plus RFC 7323 Scale-Aware TCP rwnd clamping for smooth downloads, 5 DSCP priority tiers, Gaming Mode, and daily/monthly data quotas."
+                data-th="เธรด pw-pacer แยกเฉพาะสำหรับคุมอัปโหลด + RFC 7323 Scale-Aware TCP rwnd Clamping บีบดาวน์โหลดอย่างนุ่มนวล พร้อม QoS 5 ระดับ, Gaming Mode และโควตาข้อมูลรายวัน/รายเดือน"
+              >
+                Dedicated non-blocking pw-pacer Token Bucket thread for uploads plus RFC 7323 Scale-Aware TCP rwnd clamping for smooth downloads, 5 DSCP priority tiers, Gaming Mode, and daily/monthly data quotas.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">RFC 7323 rwnd</span>
+                <span class="chip">DSCP EF / CS4</span>
+                <span class="chip">Data Quotas</span>
+              </div>
+            </article>
+
+            <article class="pillar-card">
+              <span class="pillar-num">03 · MULTI-INTERFACE</span>
+              <h3 data-en="Multi-WAN Binding & Quality Auto-Failover" data-th="แยกสายเน็ต Multi-WAN & สลับสายอัตโนมัติ">Multi-WAN Binding &amp; Quality Auto-Failover</h3>
+              <p
+                data-en="Pin apps to Ethernet, Wi-Fi, 5G Hotspot, or VPN via IP_UNICAST_IF + WFP LUID. Monitor live Ping, Jitter, and Packet Loss per adapter with Smart Quality Auto-Failover or Strict Kill-Switch."
+                data-th="ผูกแอปออก LAN, Wi-Fi, 5G Hotspot หรือ VPN แยกกันด้วย IP_UNICAST_IF + WFP LUID พร้อมวัด Ping/Jitter/Loss สด เลือกสลับสายอัตโนมัติหรือ Strict Kill-Switch ห้ามเน็ตรั่ว"
+              >
+                Pin apps to Ethernet, Wi-Fi, 5G Hotspot, or VPN via IP_UNICAST_IF + WFP LUID. Monitor live Ping, Jitter, and Packet Loss per adapter with Smart Quality Auto-Failover or Strict Kill-Switch.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">IP_UNICAST_IF</span>
+                <span class="chip">Strict Kill-Switch</span>
+                <span class="chip">Ping / Loss Probe</span>
+              </div>
+            </article>
+
+            <article class="pillar-card">
+              <span class="pillar-num">04 · DNS &amp; ADBLOCK</span>
+              <h3 data-en="Per-App Split DNS & Brave adblock-rust" data-th="Split DNS รายแอป & เอนจิน adblock-rust">Per-App Split DNS &amp; Brave adblock-rust</h3>
+              <p
+                data-en="Embedded hickory-dns proxy supporting UDP, TCP, DoT, and DoH per app, split corporate suffixes, Anti-DoH Bypass enforcement, 14 verified filter presets, Live DNS Inspector, and 1-Click Whitelist."
+                data-th="DNS Proxy ในตัว (hickory-dns) รองรับ UDP/TCP/DoT/DoH แยกรายแอปและรายโดเมน, สกัด Anti-DoH Bypass, คลัง Filter List 14 ชุดพร้อมใช้, Live DNS Inspector และปลดบล็อกในคลิกเดียว"
+              >
+                Embedded hickory-dns proxy supporting UDP, TCP, DoT, and DoH per app, split corporate suffixes, Anti-DoH Bypass enforcement, 14 verified filter presets, Live DNS Inspector, and 1-Click Whitelist.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">hickory-dns</span>
+                <span class="chip">adblock-rust</span>
+                <span class="chip">Anti-DoH</span>
+              </div>
+            </article>
+
+            <article class="pillar-card">
+              <span class="pillar-num">05 · SECURITY &amp; IDS</span>
+              <h3 data-en="Authenticode, SHA-256 Tamper, IDS & Lockdown" data-th="ตรวจลายเซ็น, แฮช SHA-256, IDS & ล็อกดาวน์">Authenticode, SHA-256 Tamper, IDS &amp; Lockdown</h3>
+              <p
+                data-en="Offline executable signature verification, risky path alerts, SHA-256 binary tamper detection, inbound port-scan auto-blocking (30 min), and 1-Click VIP-Only Emergency Internet Lockdown."
+                data-th="ตรวจลายเซ็นดิจิทัลออฟไลน์, เตือนไฟล์พาธเสี่ยง, ตรวจไฟล์ .exe ถูกแก้ไขด้วย SHA-256, บล็อก IP สแกนพอร์ตขาเข้าอัตโนมัติ 30 นาที และปุ่มล็อกดาวน์เหลือผ่านเฉพาะแอป VIP"
+              >
+                Offline executable signature verification, risky path alerts, SHA-256 binary tamper detection, inbound port-scan auto-blocking (30 min), and 1-Click VIP-Only Emergency Internet Lockdown.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">WinVerifyTrust</span>
+                <span class="chip">SHA-256 Tamper</span>
+                <span class="chip">VIP Lockdown</span>
+              </div>
+            </article>
+
+            <article class="pillar-card">
+              <span class="pillar-num">06 · DIAGNOSTICS &amp; HISTORY</span>
+              <h3 data-en="SQLite 4-Tier History, Drill-Down & CSV" data-th="ประวัติ 4-Tier ถาวร เจาะดูรายแอป & CSV">SQLite 4-Tier History, Drill-Down &amp; CSV</h3>
+              <p
+                data-en="Automatic 1s → 1m → 1h → 1d SQLite WAL rollups across apps, countries, domains, and interfaces with server-side App/NIC filtering, one-click drill-down, and UTF-8 BOM CSV export."
+                data-th="เก็บสถิติระยะยาวแบบ 4-Tier Rollup ใน SQLite WAL แยกดูตามแอป ประเทศ โดเมน และสายเน็ต พร้อมตัวกรองเจาะดูรายแอป/สายเน็ต และส่งออก CSV (UTF-8 BOM) เปิด Excel ภาษาไทยไม่เพี้ยน"
+              >
+                Automatic 1s → 1m → 1h → 1d SQLite WAL rollups across apps, countries, domains, and interfaces with server-side App/NIC filtering, one-click drill-down, and UTF-8 BOM CSV export.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">SQLite WAL</span>
+                <span class="chip">Offline GeoIP/ASN</span>
+                <span class="chip">UTF-8 BOM CSV</span>
+              </div>
+            </article>
+
+            <article class="pillar-card span-2">
+              <span class="pillar-num">07 · GAME SAFE &amp; ZERO-RAM UX</span>
+              <h3 data-en="Anti-Cheat Safe Mode & Zero-RAM Tray Architecture" data-th="โหมดเกมปลอดภัย Anti-Cheat Safe & โหมด Zero-RAM Tray">Anti-Cheat Safe Mode &amp; Zero-RAM Tray Architecture</h3>
+              <p
+                data-en="Switch into 100% Native WFP-Only mode at any time to cleanly unload WinDivert for strict kernel anti-cheat games. Closing the dashboard destroys WebView2 (0 MB GUI RAM) while the lightweight SYSTEM service and Mini Speed Widget keep working."
+                data-th="สลับเป็นโหมด WFP แท้ 100% เพื่อถอดไดรเวอร์ WinDivert ออกจากหน่วยความจำทันทีสำหรับเกมที่มี Kernel Anti-Cheat เข้มงวด และการปิดหน้าต่างจะทำลาย WebView2 คืน RAM 0 MB ขณะที่ Service พื้นหลังยังคุ้มครองต่อเนื่อง"
+              >
+                Switch into 100% Native WFP-Only mode at any time to cleanly unload WinDivert for strict kernel anti-cheat games. Closing the dashboard destroys WebView2 (0 MB GUI RAM) while the lightweight SYSTEM service and Mini Speed Widget keep working.
+              </p>
+              <div class="pillar-chips">
+                <span class="chip">WFP-Only Mode</span>
+                <span class="chip">0 MB Tray GUI</span>
+                <span class="chip">Mini Speed Widget</span>
+                <span class="chip">JSON Backup / Restore</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Full 7-Product Feature Comparison -->
+      <section class="section" id="compare">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker" data-en="Objective Comparison" data-th="เปรียบเทียบความสามารถ">Objective Comparison</div>
+              <h2 class="section-title" data-en="How PacketWeir compares with Windows network tools" data-th="ตารางเปรียบเทียบ PacketWeir กับโปรแกรมไฟร์วอลล์และคุมเน็ตยอดนิยม">How PacketWeir compares with Windows network tools</h2>
+            </div>
+            <p
+              class="section-desc"
+              data-en="Side-by-side matrix comparing built-in capabilities across commercial and open-source Windows firewalls, shapers, and interface binders."
+              data-th="เทียบฟีเจอร์ในตัวแบบข้อต่อข้อกับโปรแกรมเชิงพาณิชย์และโอเพนซอร์สชั้นนำบน Windows"
+            >
+              Side-by-side matrix comparing built-in capabilities across commercial and open-source Windows firewalls, shapers, and interface binders.
+            </p>
+          </div>
+
+          <div class="table-wrap" role="region" aria-label="Feature Comparison Table" tabindex="0">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th data-en="Feature / Capability" data-th="ความสามารถ / ฟีเจอร์">Feature / Capability</th>
+                  <th class="col-pw">PacketWeir</th>
+                  <th>NetLimiter 5</th>
+                  <th>Portmaster</th>
+                  <th>GlassWire</th>
+                  <th>Fort Firewall</th>
+                  <th>simplewall</th>
+                  <th>ProxiFyre</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-en="License & Pricing" data-th="ลิขสิทธิ์และราคา">License &amp; Pricing</td>
+                  <td class="col-pw cmp-yes" data-en="Free (GPL-3.0)" data-th="ฟรี 100% (GPL-3.0)">Free (GPL-3.0)</td>
+                  <td class="cmp-part" data-en="Paid" data-th="เสียเงิน">Paid</td>
+                  <td class="cmp-part" data-en="Open-Core" data-th="Open-Core">Open-Core</td>
+                  <td class="cmp-part" data-en="Freemium" data-th="ฟรีจำกัด">Freemium</td>
+                  <td class="cmp-yes" data-en="Free (GPL)" data-th="ฟรี (GPL)">Free (GPL)</td>
+                  <td class="cmp-yes" data-en="Free (GPL)" data-th="ฟรี (GPL)">Free (GPL)</td>
+                  <td class="cmp-yes" data-en="Free (MIT)" data-th="ฟรี (MIT)">Free (MIT)</td>
+                </tr>
+                <tr>
+                  <td data-en="Per-App & Isolated svchost Service SID Firewall" data-th="ไฟร์วอลล์รายแอป + แยก Service SID ใน svchost">Per-App &amp; Isolated svchost Service SID Firewall</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="True RAM Packet-Hold Ask Prompt" data-th="Ask Mode กักแพ็กเก็ตจริงใน RAM">True RAM Packet-Hold Ask Prompt</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Per-App Up/Down Speed Caps (TCP rwnd)" data-th="จำกัดความเร็ว Download/Upload รายแอป">Per-App Up/Down Speed Caps (TCP rwnd)</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="5-Band Priority QoS + DSCP + Gaming Mode" data-th="QoS 5 ระดับ + DSCP + Gaming Mode">5-Band Priority QoS + DSCP + Gaming Mode</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Per-App Multi-WAN / Multi-NIC Binding" data-th="ผูกโปรแกรมแยกสายเน็ต Multi-WAN">Per-App Multi-WAN / Multi-NIC Binding</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-yes">✅</td>
+                </tr>
+                <tr>
+                  <td data-en="Smart Ping/Loss Auto-Failover & Strict Kill-Switch" data-th="สลับสายตาม Ping/Loss & Strict Kill-Switch">Smart Ping/Loss Auto-Failover &amp; Strict Kill-Switch</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Per-App Split DNS (UDP/TCP/DoT/DoH) + Anti-DoH" data-th="Split DNS รายแอป + ป้องกันทะลวง DoH">Per-App Split DNS (UDP/TCP/DoT/DoH) + Anti-DoH</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Built-in Adblock & Threat-Intel Lists (adblock-rust)" data-th="Adblock & Threat-Intel Blocklists ในตัว">Built-in Adblock &amp; Threat-Intel Lists (adblock-rust)</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en='10-Stage "Why Is This Blocked?" Simulator' data-th="เครื่องมือจำลองกฎ 10 ด่าน">10-Stage "Why Is This Blocked?" Simulator</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Offline GeoIP Country Rules & ASN Flags" data-th="กรองประเทศ GeoIP & ASN แบบออฟไลน์">Offline GeoIP Country Rules &amp; ASN Flags</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Authenticode + SHA-256 Tamper + Port-Scan IDS" data-th="Authenticode + แฮช SHA-256 + Port-Scan IDS">Authenticode + SHA-256 Tamper + Port-Scan IDS</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="1-Click VIP-Only Emergency Lockdown" data-th="ปุ่มล็อกดาวน์ฉุกเฉิน 1 คลิก (เฉพาะ VIP)">1-Click VIP-Only Emergency Lockdown</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="4-Tier Long-Term Usage History + CSV Export" data-th="ประวัติการใช้เน็ต 4-Tier + ส่งออก CSV">4-Tier Long-Term Usage History + CSV Export</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Game / Anti-Cheat Safe Mode (Native WFP Only)" data-th="โหมดเกมปลอดภัย Anti-Cheat Safe (WFP แท้)">Game / Anti-Cheat Safe Mode (Native WFP Only)</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+                <tr>
+                  <td data-en="Zero-RAM Tray Mode (0 MB GUI RAM)" data-th="Zero-RAM Tray (ปิดหน้าต่างเหลือ GUI 0 MB)">Zero-RAM Tray Mode (0 MB GUI RAM)</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-part">⚠️</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-yes">✅</td>
+                  <td class="cmp-yes">✅</td>
+                </tr>
+                <tr>
+                  <td data-en="Instant Bilingual Interface (English / Thai)" data-th="รองรับภาษาไทย / อังกฤษ สลับทันที">Instant Bilingual Interface (English / Thai)</td>
+                  <td class="col-pw cmp-yes">✅</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                  <td class="cmp-no">❌</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p
+            class="table-legend"
+            data-en="Legend: ✅ Full built-in support  ·  ⚠️ Partial or paid-tier only  ·  ❌ Not available"
+            data-th="คำอธิบาย: ✅ รองรับเต็มรูปแบบในตัว  ·  ⚠️ รองรับบางส่วนหรือรุ่นเสียเงิน  ·  ❌ ไม่มีฟีเจอร์นี้"
+          >
+            Legend: ✅ Full built-in support &nbsp;·&nbsp; ⚠️ Partial or paid-tier only &nbsp;·&nbsp; ❌ Not available
+          </p>
+        </div>
+      </section>
+
+      <!-- Architecture & Fail-Safe Hardening -->
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker" data-en="Kernel Safety" data-th="สถาปัตยกรรมและความปลอดภัย">Kernel Safety</div>
+              <h2 class="section-title" data-en="Engineered never to brick your network" data-th="ออกแบบมาให้ไม่ทำให้เน็ตค้างแม้เกิดเหตุฉุกเฉิน">Engineered never to brick your network</h2>
+            </div>
+            <p
+              class="section-desc"
+              data-en="Split between a medium-IL Zero-RAM Tauri UI and a hardened NT AUTHORITY\SYSTEM Rust service communicating over a DACL-protected Named Pipe."
+              data-th="แยกการทำงานชัดเจนระหว่างหน้าจอ Tauri แบบ Zero-RAM และ Windows Service ภาษา Rust ที่สื่อสารกันผ่าน Named Pipe ที่กำหนดสิทธิ์ DACL อย่างปลอดภัย"
+            >
+              Split between a medium-IL Zero-RAM Tauri UI and a hardened NT AUTHORITY\SYSTEM Rust service communicating over a DACL-protected Named Pipe.
+            </p>
+          </div>
+
+          <div class="arch-grid">
+            <div class="arch-diagram">
+              <svg viewBox="0 0 640 370" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PacketWeir System Architecture">
+                <rect x="20" y="14" width="600" height="62" rx="10" fill="#142032" stroke="#22d3ee" stroke-width="1.5"/>
+                <text x="320" y="38" text-anchor="middle" fill="#eef5ff" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700">PacketWeir Desktop UI (Tauri v2 + Svelte 5 + Canvas 2D)</text>
+                <text x="320" y="59" text-anchor="middle" fill="#768eae" font-family="JetBrains Mono, monospace" font-size="11">~101 kB gzipped · Zero-RAM Tray (0 MB GUI on close) · Mini Widget · Ask Prompt</text>
+
+                <line x1="320" y1="76" x2="320" y2="108" stroke="#22d3ee" stroke-width="1.8" stroke-dasharray="4 3"/>
+                <rect x="130" y="108" width="380" height="34" rx="7" fill="#0e1622" stroke="#325077"/>
+                <text x="320" y="129" text-anchor="middle" fill="#a8bdd8" font-family="JetBrains Mono, monospace" font-size="11">\\.\pipe\PacketWeirIPC (Length-Prefixed JSON · Medium-IL DACL)</text>
+
+                <line x1="320" y1="142" x2="320" y2="170" stroke="#10b981" stroke-width="1.8"/>
+                <rect x="70" y="170" width="500" height="58" rx="10" fill="#0d221c" stroke="#10b981" stroke-width="1.5"/>
+                <text x="320" y="194" text-anchor="middle" fill="#eef5ff" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700">PacketWeir Core Engine (packetweir-service.exe · Rust / Tokio)</text>
+                <text x="320" y="214" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="11">Rule Evaluator · Hold Queue · Authenticode · Port-Scan IDS · 10-Stage Simulator</text>
+
+                <line x1="110" y1="228" x2="110" y2="262" stroke="#325077" stroke-width="1.5"/>
+                <line x1="250" y1="228" x2="250" y2="262" stroke="#325077" stroke-width="1.5"/>
+                <line x1="390" y1="228" x2="390" y2="262" stroke="#325077" stroke-width="1.5"/>
+                <line x1="530" y1="228" x2="530" y2="262" stroke="#325077" stroke-width="1.5"/>
+
+                <rect x="20" y="262" width="144" height="90" rx="8" fill="#142032" stroke="#22354f"/>
+                <text x="92" y="286" text-anchor="middle" fill="#22d3ee" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">Kernel WFP</text>
+                <text x="92" y="306" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">Dynamic Session</text>
+                <text x="92" y="323" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">Weights 15..3</text>
+                <text x="92" y="340" text-anchor="middle" fill="#768eae" font-family="IBM Plex Sans Thai, sans-serif" font-size="10">Dead-Man Switch</text>
+
+                <rect x="172" y="262" width="144" height="90" rx="8" fill="#142032" stroke="#22354f"/>
+                <text x="244" y="286" text-anchor="middle" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">WinDivert 2.2</text>
+                <text x="244" y="306" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">pw-pacer + rwnd</text>
+                <text x="244" y="323" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">DSCP + Hold Queue</text>
+                <text x="244" y="340" text-anchor="middle" fill="#768eae" font-family="IBM Plex Sans Thai, sans-serif" font-size="10">Unloaded in Safe Mode</text>
+
+                <rect x="324" y="262" width="144" height="90" rx="8" fill="#142032" stroke="#22354f"/>
+                <text x="396" y="286" text-anchor="middle" fill="#a78bfa" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">DNS &amp; Adblock</text>
+                <text x="396" y="306" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">hickory-dns Proxy</text>
+                <text x="396" y="323" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">Brave adblock-rust</text>
+                <text x="396" y="340" text-anchor="middle" fill="#768eae" font-family="IBM Plex Sans Thai, sans-serif" font-size="10">Split DoH/DoT</text>
+
+                <rect x="476" y="262" width="144" height="90" rx="8" fill="#142032" stroke="#22354f"/>
+                <text x="548" y="286" text-anchor="middle" fill="#10b981" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">SQLite WAL</text>
+                <text x="548" y="306" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">4-Tier Rollup DB</text>
+                <text x="548" y="323" text-anchor="middle" fill="#a8bdd8" font-family="IBM Plex Sans Thai, sans-serif" font-size="10.5">Offline GeoIP MMDB</text>
+                <text x="548" y="340" text-anchor="middle" fill="#768eae" font-family="IBM Plex Sans Thai, sans-serif" font-size="10">busy_timeout 5s</text>
+              </svg>
+            </div>
+
+            <div class="safety-stack">
+              <div class="safety-item">
+                <strong data-en="1. Dynamic WFP Dead-Man's Switch" data-th="1. ระบบล้างกฎอัตโนมัติ (WFP Dynamic Dead-Man's Switch)">1. Dynamic WFP Dead-Man's Switch</strong>
+                <span data-en="All firewall filters live inside FWPM_SESSION_FLAG_DYNAMIC. If the service exits or crashes, Windows clears every filter atomically." data-th="ทุกกฎไฟร์วอลล์อยู่ในเซสชัน Dynamic หาก Service หยุดทำงานหรือแครช Windows จะล้างกฎทั้งหมดคืนเน็ตปกติทันที">All firewall filters live inside FWPM_SESSION_FLAG_DYNAMIC. If the service exits or crashes, Windows clears every filter atomically.</span>
+              </div>
+              <div class="safety-item">
+                <strong data-en="2. Strict Kernel Weight Priority (15 → 3)" data-th="2. ลำดับน้ำหนัก Kernel ป้องกันบล็อกระบบหลัก (15 → 3)">2. Strict Kernel Weight Priority (15 → 3)</strong>
+                <span data-en="Loopback (15) > Self & Sibling Binaries (14) > OS DNS/DHCPv4/v6/ICMPv6 (13) > User & IDS Rules (5..11) > LAN Safe (3)." data-th="Loopback (15) > ตัวโปรแกรม (14) > OS DNS/DHCPv4/v6/ICMPv6 (13) > กฎผู้ใช้และ IDS (5..11) > LAN/ปริ้นเตอร์ (3)">Loopback (15) &gt; Self &amp; Sibling Binaries (14) &gt; OS DNS/DHCPv4/v6/ICMPv6 (13) &gt; User &amp; IDS Rules (5..11) &gt; LAN Safe (3).</span>
+              </div>
+              <div class="safety-item">
+                <strong data-en="3. SCM Auto-Recovery & Safe Mode" data-th="3. กู้คืน Service อัตโนมัติ & Crash-Loop Safe Mode">3. SCM Auto-Recovery &amp; Safe Mode</strong>
+                <span data-en="Automatic Windows Service recovery (5s / 15s / 60s), strict svchost SID guard, and automatic Safe Mode on repeated boot failures." data-th="ตั้ง SCM Restart อัตโนมัติ (5/15/60 วิ), ป้องกันกฎ svchost หลุดไปบล็อกทุก Service และสลับเข้า Safe Mode เมื่อแครชซ้ำ">Automatic Windows Service recovery (5s / 15s / 60s), strict svchost SID guard, and automatic Safe Mode on repeated boot failures.</span>
+              </div>
+              <div class="safety-item">
+                <strong data-en="4. Instant --panic-reset CLI & UI Button" data-th="4. ปุ่มและคำสั่งฉุกเฉิน --panic-reset">4. Instant --panic-reset CLI &amp; UI Button</strong>
+                <span data-en="One command or settings button purges every WFP rule and unloads WinDivert immediately." data-th="กดปุ่มเดียวในหน้าตั้งค่าหรือรันคำสั่งเดียวเพื่อล้างทุกกฎและถอด WinDivert คืนค่าเน็ตทันที">One command or settings button purges every WFP rule and unloads WinDivert immediately.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download, Silent CLI & Build from Source -->
+      <section class="section" id="download">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <div class="section-kicker" data-en="Release v0.2.3" data-th="ดาวน์โหลดเวอร์ชัน v0.2.3">Release v0.2.3</div>
+              <h2 class="section-title" data-en="Install in seconds or compile from source" data-th="ติดตั้งในคลิกเดียวหรือคอมไพล์เองจากซอร์สโค้ด">Install in seconds or compile from source</h2>
+            </div>
+            <p
+              class="section-desc"
+              data-en="Includes signed WinDivert 2.2 runtime, offline DB-IP Lite Country & ASN databases, native Win32 Setup Wizard & Uninstaller, and SHA-256 verification."
+              data-th="รวมไดรเวอร์ WinDivert 2.2 ที่มีลายเซ็น, ฐานข้อมูล GeoIP/ASN ออฟไลน์, ตัวติดตั้งและถอนการติดตั้ง Native Win32 และไฟล์ตรวจสอบ SHA-256 ครบชุด"
+            >
+              Includes signed WinDivert 2.2 runtime, offline DB-IP Lite Country &amp; ASN databases, native Win32 Setup Wizard &amp; Uninstaller, and SHA-256 verification.
+            </p>
+          </div>
+
+          <div class="install-grid">
+            <div class="download-card featured">
+              <div class="hero-tags">
+                <span class="tag tag-cyan">Windows 10 / 11 x64</span>
+                <span class="tag">23.61 MB</span>
+              </div>
+              <h3 data-en="Windows Setup Installer (Recommended)" data-th="ตัวติดตั้ง Windows Setup (แนะนำ)">Windows Setup Installer (Recommended)</h3>
+              <p
+                data-en="Single-file native Win32 Setup Wizard. Installs PacketWeir UI, registers PacketWeirService (SYSTEM), bundles WinDivert + GeoIP MMDBs, and supports silent /S deployment."
+                data-th="ตัวติดตั้งไฟล์เดียวแบบ Native Win32 ติดตั้ง UI, ลงทะเบียน PacketWeirService (SYSTEM), รวม WinDivert + ฐานข้อมูล GeoIP/ASN และรองรับการติดตั้งแบบเงียบ /S"
+              >
+                Single-file native Win32 Setup Wizard. Installs PacketWeir UI, registers PacketWeirService (SYSTEM), bundles WinDivert + GeoIP MMDBs, and supports silent /S deployment.
+              </p>
+              <div class="hero-ctas">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-Setup-v0.2.3-x64.exe"
+                  data-en="⬇ PacketWeir-Setup-v0.2.3-x64.exe"
+                  data-th="⬇ PacketWeir-Setup-v0.2.3-x64.exe"
+                >
+                  ⬇ PacketWeir-Setup-v0.2.3-x64.exe
+                </a>
+                <a
+                  class="btn"
+                  href="https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.3/PacketWeir-v0.2.3-win64.zip"
+                  data-en="Portable ZIP"
+                  data-th="ชุดพกพา ZIP"
+                >
+                  Portable ZIP
+                </a>
+              </div>
+              <div class="sha-box">
+                SHA-256: ef75f256cbd8189bfbb1177e83e36514fccff9be14cbac7ccee68943690907c1
+              </div>
+              <div class="code-block">
+                <button
+                  type="button"
+                  class="btn btn-sm copy-btn"
+                  data-copy-target="cmd-install"
+                  data-en="Copy"
+                  data-th="คัดลอก"
+                >
+                  Copy
+                </button>
+                <pre id="cmd-install"># Silent install / upgrade (Admin)
+.\PacketWeir-Setup-v0.2.3-x64.exe /S
+
+# Emergency Fail-Safe reset
+"C:\Program Files\PacketWeir\packetweir-service.exe" --panic-reset</pre>
+              </div>
+            </div>
+
+            <div class="download-card">
+              <div class="hero-tags">
+                <span class="tag">Rust + pnpm</span>
+                <span class="tag tag-emerald">34 Tests Verified</span>
+              </div>
+              <h3 data-en="Build from Source (Open-Source Audit)" data-th="คอมไพล์เองจากซอร์สโค้ด (ตรวจสอบได้ 100%)">Build from Source (Open-Source Audit)</h3>
+              <p
+                data-en="Clone directly from GitHub, fetch signed WinDivert & offline GeoIP databases, verify all 34 Rust tests, and build your own Setup executable."
+                data-th="โคลนซอร์สโค้ดจาก GitHub, ดาวน์โหลด WinDivert + ฐานข้อมูล GeoIP, รันชุดทดสอบ 34 ข้อ และคอมไพล์ตัวติดตั้งด้วยตัวเองได้ทันที"
+              >
+                Clone directly from GitHub, fetch signed WinDivert &amp; offline GeoIP databases, verify all 34 Rust tests, and build your own Setup executable.
+              </p>
+              <div class="code-block">
+                <button
+                  type="button"
+                  class="btn btn-sm copy-btn"
+                  data-copy-target="cmd-build"
+                  data-en="Copy"
+                  data-th="คัดลอก"
+                >
+                  Copy
+                </button>
+                <pre id="cmd-build">git clone https://github.com/yutthaphon/PacketWeir.git
+cd PacketWeir
+powershell -ExecutionPolicy Bypass -File scripts\fetch-assets.ps1
+pnpm --dir ui install --frozen-lockfile
+pnpm --dir ui build
+cargo test --workspace
+cargo build --workspace --release
+powershell -ExecutionPolicy Bypass -File scripts\build-setup.ps1</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Statement Footer -->
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-statement">
+            <h2 data-en="Transparent Windows networking, owned by you." data-th="ควบคุมเครือข่ายบน Windows อย่างโปร่งใส เป็นของคุณ 100%">Transparent Windows networking, owned by you.</h2>
+            <p
+              data-en="PacketWeir is free software licensed under GPL-3.0-only. Powered by WinDivert (LGPL-3.0), Brave adblock-rust (MPL-2.0), Hickory DNS, DB-IP Lite, Tauri v2, and Svelte 5."
+              data-th="PacketWeir เป็นซอฟต์แวร์เสรีภายใต้ลิขสิทธิ์ GPL-3.0-only ร่วมพัฒนาบนฐานของ WinDivert (LGPL-3.0), Brave adblock-rust (MPL-2.0), Hickory DNS, DB-IP Lite, Tauri v2 และ Svelte 5"
+            >
+              PacketWeir is free software licensed under GPL-3.0-only. Powered by WinDivert (LGPL-3.0), Brave adblock-rust (MPL-2.0), Hickory DNS, DB-IP Lite, Tauri v2, and Svelte 5.
+            </p>
+          </div>
+          <div class="footer-links">
+            <a href="https://github.com/yutthaphon/PacketWeir" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+            <a href="https://github.com/yutthaphon/PacketWeir/blob/main/README.md" target="_blank" rel="noopener noreferrer">README (EN)</a>
+            <a href="https://github.com/yutthaphon/PacketWeir/blob/main/README.th.md" target="_blank" rel="noopener noreferrer">README (TH)</a>
+            <a href="https://github.com/yutthaphon/PacketWeir/releases" target="_blank" rel="noopener noreferrer" data-en="Releases" data-th="เวอร์ชันทั้งหมด">Releases</a>
+            <a href="https://github.com/yutthaphon/PacketWeir/issues" target="_blank" rel="noopener noreferrer" data-en="Issues" data-th="แจ้งปัญหา">Issues</a>
+            <a href="https://github.com/yutthaphon/PacketWeir/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 License</a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span>PacketWeir v0.2.3 · github.com/yutthaphon/PacketWeir</span>
+          <span data-en="Zero telemetry · Zero cloud lock-in · 100% open source" data-th="ไม่เก็บข้อมูลผู้ใช้ · ไม่ผูกคลาวด์ · โอเพนซอร์ส 100%">Zero telemetry · Zero cloud lock-in · 100% open source</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

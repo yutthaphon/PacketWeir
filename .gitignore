@@ -1,0 +1,24 @@
+# Rust
+/target/
+/dist/
+**/*.rs.bk
+
+# Frontend
+/ui/node_modules/
+/ui/dist/
+/ui/.svelte-kit/
+
+# Downloaded binary assets & runtime data
+/data/geoip/*.mmdb
+/data/drivers/
+/data/*.db
+/data/*.db-wal
+/data/*.db-shm
+/data/lists/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

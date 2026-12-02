@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/packetweir-proto",
+    "crates/packetweir-sys",
+    "crates/packetweir-core",
+    "crates/packetweir-service",
+    "crates/packetweir-ui",
+    "crates/packetweir-setup",
+]
+
+[workspace.package]
+version = "0.2.3"
+edition = "2021"
+license = "GPL-3.0-only"
+authors = ["PacketWeir Contributors"]
+repository = "https://github.com/yutthaphon/PacketWeir"
+homepage = "https://yutthaphon.github.io/PacketWeir/"
+
+[workspace.dependencies]
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+dashmap = "6.1"
+etherparse = "0.19"
+ipnet = { version = "2.11", features = ["serde"] }
+libloading = "0.8"
+maxminddb = { version = "0.26", features = ["mmap"] }
+parking_lot = "0.12"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "json"] }
+rusqlite = { version = "0.35", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+socket2 = { version = "0.5", features = ["all"] }
+thiserror = "2.0"
+tokio = { version = "1.44", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.16", features = ["v4", "serde"] }
+
+packetweir-proto = { path = "crates/packetweir-proto" }
+packetweir-sys = { path = "crates/packetweir-sys" }
+packetweir-core = { path = "crates/packetweir-core" }
+packetweir-service = { path = "crates/packetweir-service" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
