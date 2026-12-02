@@ -8,11 +8,11 @@
   <a href="README.md">🇬🇧 English (README)</a> &nbsp;·&nbsp;
   <strong>🇹🇭 ภาษาไทย</strong> &nbsp;·&nbsp;
   <a href="https://yutthaphon.github.io/PacketWeir/?lang=th">🌐 เว็บไซต์โครงการ (GitHub Pages)</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ ดาวน์โหลด v0.2.4</a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ ดาวน์โหลด v0.2.5</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.4-22d3ee?style=flat-square" alt="Release v0.2.4" /></a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.5-22d3ee?style=flat-square" alt="Release v0.2.5" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-10b981?style=flat-square" alt="GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20Svelte%205-f59e0b?style=flat-square" alt="Rust + Tauri v2 + Svelte 5" />
@@ -27,7 +27,7 @@
 
 ---
 
-## ภาพตัวอย่างหน้าจอจริง (v0.2.4)
+## ภาพตัวอย่างหน้าจอจริง (v0.2.5)
 
 <table>
   <tr>
@@ -71,6 +71,7 @@
 - **แก้ไขกฎที่ตั้งไปแล้วได้ครบทุกฟิลด์**: กด `✏ แก้ไข` เพื่อปรับชื่อกฎ, เป้าหมาย, คำสั่ง (`BLOCK / ALLOW / ASK`), ทิศทาง (`ขาเข้า / ขาออก / ทั้งสองฝั่ง`), โปรโตคอล (`TCP / UDP / ICMP / กำหนดเลขเอง 0–255`), IP/CIDR/ช่วง IP, Remote Port & Local Port หลายช่วง (`80, 443, 8000-8080`), ลำดับความสำคัญ (`Priority 1–100`), โปรไฟล์เครือข่าย และเวลาทำงานได้ทันทีโดยไม่สร้างกฎซ้ำ
 - **คิวกักแพ็กเก็ตใน RAM (True Packet-Hold Queue)**: เมื่อเปิด Ask Mode แพ็กเก็ตแรกของแอปไม่รู้จักจะถูกพักไว้จนกว่าผู้ใช้กดเลือก (`อนุญาตถาวร`, `อนุญาตจนปิดแอป`, `อนุญาต 15 นาที`, `อนุญาตครั้งนี้`, `บล็อกครั้งนี้`, `บล็อกถาวร`)
 - **สืบทอดกฎสู่โปรเซสลูก & กฎตามประเทศ GeoIP**: สืบทอดกฎจากโปรแกรมแม่ไปยังโปรเซสลูกที่ถูกเรียกเปิด และอนุญาต/บล็อกปลายทางตามรหัสประเทศ ISO-2 แบบออฟไลน์ด้วยฐานข้อมูล DB-IP Lite `.mmdb`
+- **ตัวกรองและล้างกฎของแอป/บริการที่ถูกลบไปแล้ว (Stale Cleaner)**: ตรวจจับกฎไฟร์วอลล์, นโยบายสปีด/สายเน็ต/DNS, Whitelist รายแอป และแอป VIP ที่ไฟล์ `.exe`, บริการ Windows หรือแอป UWP ถูกถอนการติดตั้งไปแล้ว พร้อมตัวกรองเฉพาะรายการเก่าและปุ่มเคลียร์ทิ้งแบบกลุ่มในคลิกเดียว
 
 ### 2. จำกัดความเร็วรายโปรแกรม (Bandwidth Shaper) และจัดลำดับ QoS 5 ระดับ
 - **คุมสปีดขาอัปโหลดและดาวน์โหลดอย่างนุ่มนวล**: ใช้เธรด `pw-pacer` (Token Bucket) แยกต่างหากไม่หน่วงแอปอื่น พร้อมเทคนิค **RFC 7323 Scale-Aware TCP Receive Window (`rwnd`) Clamping** บีบความเร็วขาดาวน์โหลดได้เนียนโดยไม่ทำให้แพ็กเก็ตหล่น
@@ -162,19 +163,19 @@ PacketWeir ออกแบบระบบความปลอดภัยหล
 
 ## การดาวน์โหลดและติดตั้ง
 
-### แนะนำ: ตัวติดตั้ง Windows Setup ไฟล์เดียว (`v0.2.4`)
-ดาวน์โหลดได้จากหน้า [**GitHub Releases (v0.2.4)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
+### แนะนำ: ตัวติดตั้ง Windows Setup ไฟล์เดียว (`v0.2.5`)
+ดาวน์โหลดได้จากหน้า [**GitHub Releases (v0.2.5)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
 
 | ไฟล์ดาวน์โหลด | ขนาด | รายละเอียด |
 |---|---:|---|
-| [**`PacketWeir-Setup-v0.2.4-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe) | `23.65 MB` | ตัวติดตั้ง Native Win32 พร้อมตัวถอนการติดตั้ง (ติดตั้ง UI, Windows Service สิทธิ์ `SYSTEM`, ไดรเวอร์ WinDivert ที่มีลายเซ็น, ฐานข้อมูล GeoIP/ASN ออฟไลน์ และชอร์ตคัตครบชุด) |
-| [**`PacketWeir-v0.2.4-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-v0.2.4-win64.zip) | `22.91 MB` | ชุดพกพา ZIP พร้อมสคริปต์ติดตั้ง/ถอนการติดตั้งและไฟล์ตรวจสอบ `SHA256SUMS.txt` |
-| [`PacketWeir-Setup-v0.2.4-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe.sha256) | — | ค่า SHA-256 (`d35587928703e809d90648dc992b247a117b3a22abb79a2b48e284c2bb2f712f`) |
+| [**`PacketWeir-Setup-v0.2.5-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-Setup-v0.2.5-x64.exe) | `23.73 MB` | ตัวติดตั้ง Native Win32 พร้อมตัวถอนการติดตั้ง (ติดตั้ง UI, Windows Service สิทธิ์ `SYSTEM`, ไดรเวอร์ WinDivert ที่มีลายเซ็น, ฐานข้อมูล GeoIP/ASN ออฟไลน์ และชอร์ตคัตครบชุด) |
+| [**`PacketWeir-v0.2.5-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-v0.2.5-win64.zip) | `23.00 MB` | ชุดพกพา ZIP พร้อมสคริปต์ติดตั้ง/ถอนการติดตั้งและไฟล์ตรวจสอบ `SHA256SUMS.txt` |
+| [`PacketWeir-Setup-v0.2.5-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-Setup-v0.2.5-x64.exe.sha256) | — | ค่า SHA-256 (`40d87cc17c420d5a9a93a44737d7cda17dfa3b7f39a9c0c3eb100d925cd11880`) |
 
 #### คำสั่งติดตั้ง/ถอนการติดตั้งแบบเงียบ (Silent) และกู้คืนฉุกเฉิน
 ```powershell
 # ติดตั้งหรืออัปเกรดแบบเงียบอัตโนมัติ (Administrator)
-.\PacketWeir-Setup-v0.2.4-x64.exe /S
+.\PacketWeir-Setup-v0.2.5-x64.exe /S
 
 # ถอนการติดตั้งแบบเงียบ (Administrator)
 "C:\Program Files\PacketWeir\uninstall.exe" /S

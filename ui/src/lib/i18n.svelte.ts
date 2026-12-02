@@ -1,6 +1,6 @@
 export type Lang = "th" | "en";
 
-export const APP_VERSION = "0.2.4";
+export const APP_VERSION = "0.2.5";
 
 export const i18n = $state<{ lang: Lang }>({ lang: "th" });
 
@@ -133,6 +133,34 @@ export function alertKindLabel(kind: string): string {
       return tr("สลับเข้าโหมดปลอดภัย", "Safe Mode Fallback");
     case "port_scan_detected":
       return tr("ตรวจพบ Port Scan", "Port Scan Detected");
+    default:
+      return kind;
+  }
+}
+
+export function staleReasonLabel(reason: string): string {
+  switch (reason) {
+    case "executable_not_found":
+      return tr("ไม่พบไฟล์ .exe", "Exe Missing");
+    case "service_not_found":
+      return tr("ไม่พบบริการ Windows", "Service Missing");
+    case "package_not_found":
+      return tr("ไม่พบแอป UWP", "UWP Missing");
+    default:
+      return tr("ไม่มีอยู่ในเครื่องแล้ว", "Missing");
+  }
+}
+
+export function staleKindLabel(kind: string): string {
+  switch (kind) {
+    case "firewall_rule":
+      return tr("กฎไฟร์วอลล์", "Firewall Rule");
+    case "traffic_policy":
+      return tr("นโยบายสปีด / สายเน็ต / DNS", "Speed / NIC / DNS Policy");
+    case "whitelist_entry":
+      return tr("Whitelist รายแอป", "App Whitelist");
+    case "vip_app":
+      return tr("แอป VIP (Lockdown)", "VIP App (Lockdown)");
     default:
       return kind;
   }

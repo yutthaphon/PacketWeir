@@ -74,11 +74,13 @@ pub enum IpcRequest {
         interface_binding: Option<InterfaceBinding>,
     },
 
-    // History & Backup & Emergency
+    // History & Backup & Maintenance & Emergency
     QueryHistory { query: HistoryQuery },
     ExportHistoryCsv { range: HistoryRange },
     ExportBackup,
     ImportBackup { backup: SystemConfigBackup },
+    ScanStaleTargets,
+    CleanStaleTargets { req: CleanStaleRequest },
     PanicReset,
 }
 
@@ -106,6 +108,8 @@ pub enum IpcResponse {
     CsvExport { csv: String, rows: usize },
     Backup { backup: SystemConfigBackup },
     ImportedCount { count: usize },
+    StaleScan { report: StaleScanReport },
+    StaleCleaned { result: CleanStaleResult },
 }
 
 /// Encode a serializable message into a 4-byte little-endian length-prefixed frame.

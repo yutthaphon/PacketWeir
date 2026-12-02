@@ -279,6 +279,8 @@ fn main() {
             commands::save_history_csv,
             commands::export_backup,
             commands::import_backup,
+            commands::scan_stale_targets,
+            commands::clean_stale_targets,
             commands::panic_reset,
             commands::install_and_start_service,
             commands::set_autostart,

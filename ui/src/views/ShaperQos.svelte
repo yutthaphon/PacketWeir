@@ -4,12 +4,14 @@
     AppSelector,
     EngineSettings,
     QuotaPeriod,
+    StaleReason,
+    StaleScanReport,
     TrafficPolicy,
     TrafficPriority,
   } from "../lib/types";
   import { api } from "../lib/api";
   import { formatBytes, formatSpeed, newUuid } from "../lib/format";
-  import { priorityLabel, tr } from "../lib/i18n.svelte";
+  import { priorityLabel, staleReasonLabel, tr } from "../lib/i18n.svelte";
 
   type ShaperSubTab = "policies" | "create";
   type PolicySortKey = "priority" | "down_cap" | "up_cap" | "quota" | "name";
@@ -24,6 +26,7 @@
 
   let activeSubTab = $state<ShaperSubTab>("policies");
   let policies = $state.raw<TrafficPolicy[]>([]);
+  let staleScan = $state.raw<StaleScanReport | null>(null);
   let settings = $state<EngineSettings | null>(null);
   let globalDownKb = $state("");
   let globalUpKb = $state("");
@@ -31,9 +34,11 @@
   // Filters & Order
   let search = $state("");
   let priorityFilter = $state<"all" | TrafficPriority>("all");
-  let featureFilter = $state<"all" | "has_cap" | "has_quota" | "dscp">("all");
+  let featureFilter = $state<"all" | "has_cap" | "has_quota" | "dscp" | "missing">("all");
   let sortKey = $state<PolicySortKey>("priority");
   let sortDir = $state<"asc" | "desc">("asc");
+  let showCleanConfirm = $state(false);
+  let cleaningStale = $state(false);
 
   // Per-app policy form / editor
   let editingPolicy = $state<TrafficPolicy | null>(null);
@@ -49,14 +54,68 @@
   let msg = $state<string | null>(null);
 
   async function refresh() {
-    policies = await api.listPolicies();
-    settings = await api.getSettings();
-    globalDownKb = settings.global_max_download_bps
-      ? String(Math.round(settings.global_max_download_bps / 1024))
+    const [pols, st, scan] = await Promise.all([
+      api.listPolicies(),
+      api.getSettings(),
+      api.scanStaleTargets(),
+    ]);
+    policies = pols;
+    settings = st;
+    staleScan = scan;
+    globalDownKb = st.global_max_download_bps
+      ? String(Math.round(st.global_max_download_bps / 1024))
       : "";
-    globalUpKb = settings.global_max_upload_bps
-      ? String(Math.round(settings.global_max_upload_bps / 1024))
+    globalUpKb = st.global_max_upload_bps
+      ? String(Math.round(st.global_max_upload_bps / 1024))
       : "";
+  }
+
+  let stalePolicyReasons = $derived.by(() => {
+    const map = new Map<string, StaleReason>();
+    for (const item of staleScan?.items ?? []) {
+      if (item.kind === "traffic_policy") {
+        map.set(item.id, item.reason);
+      }
+    }
+    return map;
+  });
+
+  let stalePolicyCount = $derived(stalePolicyReasons.size);
+
+  async function openCleanStaleFlow() {
+    const scan = await api.scanStaleTargets();
+    staleScan = scan;
+    if (scan.stale_policy_ids.length === 0) {
+      showCleanConfirm = false;
+      msg = tr(
+        "ตรวจสอบแล้ว — นโยบายจำกัดสปีด/QoS ทั้งหมดชี้ไปยังโปรแกรมที่ยังติดตั้งอยู่ครบถ้วน",
+        "Verified — all Speed/QoS policies point to installed apps"
+      );
+      return;
+    }
+    featureFilter = "missing";
+    showCleanConfirm = true;
+  }
+
+  async function confirmCleanStalePolicies() {
+    if (!staleScan) return;
+    cleaningStale = true;
+    try {
+      const visibleIds = visiblePolicies
+        .filter((p) => stalePolicyReasons.has(p.id))
+        .map((p) => p.id);
+      const ids = visibleIds.length > 0 ? visibleIds : staleScan.stale_policy_ids;
+      const res = await api.cleanStaleTargets({ policy_ids: ids });
+      showCleanConfirm = false;
+      if (featureFilter === "missing") featureFilter = "all";
+      msg = tr(
+        `ลบนโยบายของแอป/บริการที่ไม่มีอยู่แล้ว ${res.deleted_policies} รายการแล้ว`,
+        `Removed ${res.deleted_policies} stale policies for uninstalled apps/services`
+      );
+      await refresh();
+    } finally {
+      cleaningStale = false;
+    }
   }
 
   onMount(refresh);
@@ -150,6 +209,7 @@
       if (featureFilter === "has_cap" && !p.max_download_bps && !p.max_upload_bps) return false;
       if (featureFilter === "has_quota" && !p.quota) return false;
       if (featureFilter === "dscp" && !p.dscp_marking) return false;
+      if (featureFilter === "missing" && !stalePolicyReasons.has(p.id)) return false;
       if (q) {
         const target = selectorText(p.app_selector);
         if (!p.name.toLowerCase().includes(q) && !target.toLowerCase().includes(q)) {
@@ -386,6 +446,9 @@
         <option value="has_cap">{tr("มีการจำกัดความเร็ว", "Has Speed Cap")}</option>
         <option value="has_quota">{tr("มีการจำกัดโควตาข้อมูล", "Has Data Quota")}</option>
         <option value="dscp">{tr("ตีตรา DSCP QoS", "DSCP Marked")}</option>
+        <option value="missing">
+          ⚠ {tr(`เฉพาะแอปที่ไม่มีอยู่แล้ว (${stalePolicyCount})`, `Missing Apps (${stalePolicyCount})`)}
+        </option>
       </select>
       <select bind:value={sortKey}>
         <option value="priority">{tr("เรียง: ลำดับความสำคัญ", "Order: Priority Band")}</option>
@@ -402,11 +465,54 @@
         {sortDir === "desc" ? "▼" : "▲"}
       </button>
       <button class="sm" onclick={refresh}>↻ {tr("รีเฟรช", "Refresh")}</button>
+      <button class="sm {stalePolicyCount > 0 ? 'danger' : ''}" onclick={openCleanStaleFlow}>
+        🧹 {stalePolicyCount > 0
+          ? tr(`ล้างแอปที่ถูกลบ (${stalePolicyCount})`, `Clean Missing (${stalePolicyCount})`)
+          : tr("เช็คแอปที่ถูกลบ", "Check Missing")}
+      </button>
       <button class="sm primary" onclick={startNewPolicy}>+ {tr("สร้างนโยบายใหม่", "New Policy")}</button>
       <span class="muted mono" style="margin-left:auto; font-size:11px;">
         {visiblePolicies.length} / {policies.length}
       </span>
     </div>
+
+    {#if showCleanConfirm}
+      {@const visibleStaleCount = visiblePolicies.filter((p) => stalePolicyReasons.has(p.id)).length}
+      <div
+        class="card row"
+        style="justify-content:space-between; flex-wrap:wrap; gap:8px; background:rgba(244, 63, 94, 0.12); border-color:rgba(244, 63, 94, 0.45);"
+      >
+        <strong style="color:var(--rose); font-size:12px;">
+          ⚠ {tr(
+            `พบนโยบายของแอป/บริการที่ไม่มีอยู่ในเครื่องแล้ว ${stalePolicyCount} รายการ (กำลังแสดง ${visibleStaleCount})`,
+            `Found ${stalePolicyCount} policies for missing/uninstalled apps (${visibleStaleCount} shown)`
+          )}
+        </strong>
+        <div class="row" style="gap:6px;">
+          <button
+            class="sm danger"
+            disabled={cleaningStale || stalePolicyCount === 0}
+            onclick={confirmCleanStalePolicies}
+          >
+            🗑 {cleaningStale
+              ? tr("กำลังลบ...", "Cleaning...")
+              : tr(
+                  `ยืนยันลบ (${visibleStaleCount > 0 ? visibleStaleCount : stalePolicyCount} รายการ)`,
+                  `Confirm Delete (${visibleStaleCount > 0 ? visibleStaleCount : stalePolicyCount})`
+                )}
+          </button>
+          <button
+            class="sm"
+            onclick={() => {
+              showCleanConfirm = false;
+              if (featureFilter === "missing") featureFilter = "all";
+            }}
+          >
+            {tr("ยกเลิก", "Cancel")}
+          </button>
+        </div>
+      </div>
+    {/if}
 
     <!-- Full-Height Scrollable Policies Table -->
     <div class="table-card">
@@ -449,12 +555,18 @@
           </thead>
           <tbody>
             {#each visiblePolicies as p (p.id)}
+              {@const staleReason = stalePolicyReasons.get(p.id)}
               <tr>
                 <td>
-                  <div class="row" style="gap:6px;">
+                  <div class="row" style="gap:6px; flex-wrap:wrap;">
                     <span style="font-weight:600;">{p.name}</span>
                     {#if p.match_child_processes}
                       <span class="badge muted">{tr("+ลูก", "+Child")}</span>
+                    {/if}
+                    {#if staleReason}
+                      <span class="badge rose" style="font-size:9.5px;">
+                        ⚠ {staleReasonLabel(staleReason)}
+                      </span>
                     {/if}
                   </div>
                   <div class="muted mono" style="font-size:10.5px;">

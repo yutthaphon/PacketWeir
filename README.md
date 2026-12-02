@@ -8,11 +8,11 @@
   <strong>🇬🇧 English</strong> &nbsp;·&nbsp;
   <a href="README.th.md">🇹🇭 ภาษาไทย (Thai README)</a> &nbsp;·&nbsp;
   <a href="https://yutthaphon.github.io/PacketWeir/">🌐 Official Website (GitHub Pages)</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ Download v0.2.4</a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ Download v0.2.5</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.4-22d3ee?style=flat-square" alt="Release v0.2.4" /></a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.5-22d3ee?style=flat-square" alt="Release v0.2.5" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-10b981?style=flat-square" alt="GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20Svelte%205-f59e0b?style=flat-square" alt="Rust + Tauri v2 + Svelte 5" />
@@ -27,7 +27,7 @@ Instead of paying for multiple closed-source subscriptions or chaining separate 
 
 ---
 
-## Screenshots (v0.2.4)
+## Screenshots (v0.2.5)
 
 <table>
   <tr>
@@ -71,6 +71,7 @@ Instead of paying for multiple closed-source subscriptions or chaining separate 
 - **Full In-Place Editing & Rule Precedence**: Edit any rule's name, target, `ALLOW / BLOCK / ASK` action, `Inbound / Outbound / Both` direction, protocol (`TCP / UDP / ICMP / Custom 0–255`), IP/CIDR/IP ranges, multi-port remote & local specs (`80, 443, 8000-8080`), Priority Order (`1–100`), network profile scope, and schedules without recreating rules.
 - **True In-RAM Packet-Hold Queue**: In Ask Mode, first packets from unknown applications are paused in memory until you decide (`Allow Always`, `Allow Until Process Exits`, `Allow 15m`, `Allow Once`, `Block Once`, or `Block Always`) — preventing instant "No Internet" timeouts and zero-byte leaks.
 - **Parent → Child Rule Inheritance & GeoIP Country Rules**: Inherit firewall/shaper rules onto spawned child processes and allow/block destinations by ISO-2 country code offline via DB-IP Lite `.mmdb`.
+- **Stale / Uninstalled App & Service Cleaner**: Automatically highlights rules, traffic policies, per-app whitelists, and VIP entries whose `.exe`, Windows Service, or UWP Store package has been uninstalled or deleted — with instant `"Missing / Uninstalled"` filtering and 1-click batch cleanup.
 
 ### 2. Per-App Bandwidth Shaper & 5-Band QoS
 - **Smooth Upload & Download Caps**: Dedicated non-blocking `pw-pacer` Token Bucket thread for outbound shaping plus **RFC 7323 TCP Window Scale-aware `rwnd` clamping** for smooth download throttling without causing packet-drop storms.
@@ -162,19 +163,19 @@ PacketWeir is engineered so a crash or misconfiguration can **never permanently 
 
 ## Download & Installation
 
-### Recommended: Single-File Windows Setup Wizard (`v0.2.4`)
-Download from [**GitHub Releases (v0.2.4)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
+### Recommended: Single-File Windows Setup Wizard (`v0.2.5`)
+Download from [**GitHub Releases (v0.2.5)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
 
 | Artifact | Size | Description |
 |---|---:|---|
-| [**`PacketWeir-Setup-v0.2.4-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe) | `23.65 MB` | Native Win32 Setup Wizard & Uninstaller (installs UI, `SYSTEM` Service, signed WinDivert, offline GeoIP/ASN `.mmdb`, shortcuts & auto-start option) |
-| [**`PacketWeir-v0.2.4-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-v0.2.4-win64.zip) | `22.91 MB` | Portable ZIP bundle with PowerShell install/uninstall scripts & `SHA256SUMS.txt` |
-| [`PacketWeir-Setup-v0.2.4-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.4/PacketWeir-Setup-v0.2.4-x64.exe.sha256) | — | SHA-256 checksum (`d35587928703e809d90648dc992b247a117b3a22abb79a2b48e284c2bb2f712f`) |
+| [**`PacketWeir-Setup-v0.2.5-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-Setup-v0.2.5-x64.exe) | `23.73 MB` | Native Win32 Setup Wizard & Uninstaller (installs UI, `SYSTEM` Service, signed WinDivert, offline GeoIP/ASN `.mmdb`, shortcuts & auto-start option) |
+| [**`PacketWeir-v0.2.5-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-v0.2.5-win64.zip) | `23.00 MB` | Portable ZIP bundle with PowerShell install/uninstall scripts & `SHA256SUMS.txt` |
+| [`PacketWeir-Setup-v0.2.5-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-Setup-v0.2.5-x64.exe.sha256) | — | SHA-256 checksum (`40d87cc17c420d5a9a93a44737d7cda17dfa3b7f39a9c0c3eb100d925cd11880`) |
 
 #### Silent Unattended Install / Uninstall & Emergency CLI
 ```powershell
 # Silent install / upgrade (Administrator)
-.\PacketWeir-Setup-v0.2.4-x64.exe /S
+.\PacketWeir-Setup-v0.2.5-x64.exe /S
 
 # Silent uninstall (Administrator)
 "C:\Program Files\PacketWeir\uninstall.exe" /S

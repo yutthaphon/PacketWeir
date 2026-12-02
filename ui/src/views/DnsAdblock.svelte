@@ -9,12 +9,14 @@
     FilterListCategory,
     FilterListFormat,
     FilterListSubscription,
+    StaleReason,
+    StaleScanReport,
     TrafficPolicy,
     WhitelistEntry,
   } from "../lib/types";
   import { api } from "../lib/api";
   import { formatDateTime, formatTime, newUuid } from "../lib/format";
-  import { tr } from "../lib/i18n.svelte";
+  import { staleReasonLabel, tr } from "../lib/i18n.svelte";
 
   type DnsSubTab = "catalog" | "split_dns" | "filter_lists" | "inspector" | "blocked_wl";
   type DnsCatalogCategory = "all" | "fast" | "security" | "adblock" | "family";
@@ -165,9 +167,13 @@
   let dnsQueries = $state.raw<DnsQueryLogEntry[]>([]);
   let whitelists = $state.raw<WhitelistEntry[]>([]);
   let policies = $state.raw<TrafficPolicy[]>([]);
+  let staleScan = $state.raw<StaleScanReport | null>(null);
   let msg = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
   let refreshingId = $state<string | null>(null);
+  let appDnsOnlyMissing = $state(false);
+  let showCleanDnsConfirm = $state(false);
+  let cleaningStale = $state(false);
 
   // Tab 1: DNS Catalog filter/sort
   let dnsCat = $state<DnsCatalogCategory>("all");
@@ -210,8 +216,35 @@
   let wlPattern = $state("");
   let wlSearch = $state("");
 
+  let stalePolicyReasons = $derived.by(() => {
+    const map = new Map<string, StaleReason>();
+    for (const item of staleScan?.items ?? []) {
+      if (item.kind === "traffic_policy") {
+        map.set(item.id, item.reason);
+      }
+    }
+    return map;
+  });
+
+  let staleWhitelistReasons = $derived.by(() => {
+    const map = new Map<string, StaleReason>();
+    for (const item of staleScan?.items ?? []) {
+      if (item.kind === "whitelist_entry") {
+        map.set(item.id, item.reason);
+      }
+    }
+    return map;
+  });
+
+  let staleDnsPolicies = $derived(
+    policies.filter((p) => p.dns_policy !== null && stalePolicyReasons.has(p.id))
+  );
+
   let appDnsPolicies = $derived.by(() => {
     let items = policies.filter((p) => p.dns_policy !== null);
+    if (appDnsOnlyMissing) {
+      items = items.filter((p) => stalePolicyReasons.has(p.id));
+    }
     const q = appDnsSearch.trim().toLowerCase();
     if (q) {
       items = items.filter(
@@ -374,13 +407,14 @@
   async function refresh() {
     errorMsg = null;
     try {
-      const [s, fl, bl, dq, wl, pol] = await Promise.all([
+      const [s, fl, bl, dq, wl, pol, scan] = await Promise.all([
         api.getSettings(),
         api.listFilterLists(),
         api.listBlockedEvents(250),
         api.listDnsQueries(200),
         api.listWhitelists(),
         api.listPolicies(),
+        api.scanStaleTargets(),
       ]);
       settings = s;
       lists = fl;
@@ -388,8 +422,42 @@
       dnsQueries = dq;
       whitelists = wl;
       policies = pol;
+      staleScan = scan;
     } catch (e) {
       errorMsg = tr(`โหลดข้อมูล DNS & Adblock ไม่สำเร็จ: ${e}`, `Failed to load DNS & Adblock data: ${e}`);
+    }
+  }
+
+  async function cleanStaleDnsPolicies() {
+    cleaningStale = true;
+    try {
+      const ids = staleDnsPolicies.map((p) => p.id);
+      const res = await api.cleanStaleTargets({ policy_ids: ids });
+      showCleanDnsConfirm = false;
+      appDnsOnlyMissing = false;
+      msg = tr(
+        `ลบนโยบาย Per-App DNS ของแอปที่ไม่มีอยู่แล้ว ${res.deleted_policies} รายการแล้ว`,
+        `Removed ${res.deleted_policies} stale Per-App DNS policies`
+      );
+      await refresh();
+    } finally {
+      cleaningStale = false;
+    }
+  }
+
+  async function cleanStaleWhitelists() {
+    const ids = staleScan?.stale_whitelist_ids ?? [];
+    if (ids.length === 0) return;
+    cleaningStale = true;
+    try {
+      const res = await api.cleanStaleTargets({ whitelist_ids: ids });
+      msg = tr(
+        `ลบ Whitelist รายแอปที่ไม่มีอยู่แล้ว ${res.deleted_whitelists} รายการแล้ว`,
+        `Removed ${res.deleted_whitelists} stale per-app whitelist entries`
+      );
+      await refresh();
+    } finally {
+      cleaningStale = false;
     }
   }
 
@@ -852,13 +920,59 @@
     </div>
 
     <div class="table-card">
-      <div class="table-hdr row" style="justify-content:space-between;">
-        <strong>{tr("นโยบาย Per-App DNS ที่ใช้งานอยู่", "Active Per-App DNS Policies")} ({appDnsPolicies.length})</strong>
-        <input
-          placeholder={tr("ค้นหาแอป / Upstream / โดเมน...", "Search app / upstream / domain...")}
-          bind:value={appDnsSearch}
-          style="width:220px; padding:3px 6px;"
-        />
+      <div class="table-hdr col" style="gap:6px;">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
+          <strong>{tr("นโยบาย Per-App DNS ที่ใช้งานอยู่", "Active Per-App DNS Policies")} ({appDnsPolicies.length})</strong>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <label class="row" style="font-size:11.5px; cursor:pointer;">
+              <input type="checkbox" bind:checked={appDnsOnlyMissing} />
+              ⚠ {tr(`เฉพาะแอปที่ถูกลบ (${staleDnsPolicies.length})`, `Missing Only (${staleDnsPolicies.length})`)}
+            </label>
+            {#if staleDnsPolicies.length > 0}
+              <button
+                class="sm danger"
+                onclick={() => {
+                  appDnsOnlyMissing = true;
+                  showCleanDnsConfirm = true;
+                }}
+              >
+                🧹 {tr(`ล้างแอปที่ถูกลบ (${staleDnsPolicies.length})`, `Clean Missing (${staleDnsPolicies.length})`)}
+              </button>
+            {/if}
+            <input
+              placeholder={tr("ค้นหาแอป / Upstream / โดเมน...", "Search app / upstream / domain...")}
+              bind:value={appDnsSearch}
+              style="width:200px; padding:3px 6px;"
+            />
+          </div>
+        </div>
+        {#if showCleanDnsConfirm && staleDnsPolicies.length > 0}
+          <div
+            class="row"
+            style="justify-content:space-between; flex-wrap:wrap; gap:6px; padding:6px 8px; border-radius:6px; background:rgba(244, 63, 94, 0.12); border:1px solid rgba(244, 63, 94, 0.45);"
+          >
+            <span style="color:var(--rose); font-size:11.5px; font-weight:600;">
+              ⚠ {tr(
+                `ยืนยันลบนโยบาย Per-App DNS ของแอปที่ถูกลบแล้ว ${staleDnsPolicies.length} รายการ?`,
+                `Confirm deleting ${staleDnsPolicies.length} Per-App DNS policies for uninstalled apps?`
+              )}
+            </span>
+            <div class="row" style="gap:6px;">
+              <button class="sm danger" disabled={cleaningStale} onclick={cleanStaleDnsPolicies}>
+                🗑 {tr("ยืนยันลบ", "Confirm Delete")}
+              </button>
+              <button
+                class="sm"
+                onclick={() => {
+                  showCleanDnsConfirm = false;
+                  appDnsOnlyMissing = false;
+                }}
+              >
+                {tr("ยกเลิก", "Cancel")}
+              </button>
+            </div>
+          </div>
+        {/if}
       </div>
       <div class="table-scroll">
         <table class="data-table">
@@ -873,8 +987,16 @@
           </thead>
           <tbody>
             {#each appDnsPolicies as p (p.id)}
+              {@const staleReason = stalePolicyReasons.get(p.id)}
               <tr>
-                <td class="mono">{p.name}</td>
+                <td class="mono">
+                  <div>{p.name}</div>
+                  {#if staleReason}
+                    <span class="badge rose" style="font-size:9.5px; margin-top:2px;">
+                      ⚠ {staleReasonLabel(staleReason)}
+                    </span>
+                  {/if}
+                </td>
                 <td class="mono">
                   {p.dns_policy?.upstreams.map((u) => `[${u.kind}] ${u.endpoint}`).join(", ")}
                 </td>
@@ -1191,9 +1313,16 @@
 
       <div class="table-card">
         <div class="table-hdr col" style="gap:6px;">
-          <div class="row" style="justify-content:space-between;">
+          <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:6px;">
             <strong>{tr("รายการ Whitelist", "Whitelist Entries")} ({filteredWhitelists.length})</strong>
-            <input placeholder={tr("ค้นหา Whitelist...", "Search whitelist...")} bind:value={wlSearch} style="width:140px; padding:3px 6px;" />
+            <div class="row" style="gap:6px;">
+              {#if staleWhitelistReasons.size > 0}
+                <button class="sm danger" disabled={cleaningStale} onclick={cleanStaleWhitelists}>
+                  🧹 {tr(`ล้างแอปที่ถูกลบ (${staleWhitelistReasons.size})`, `Clean Missing (${staleWhitelistReasons.size})`)}
+                </button>
+              {/if}
+              <input placeholder={tr("ค้นหา Whitelist...", "Search whitelist...")} bind:value={wlSearch} style="width:140px; padding:3px 6px;" />
+            </div>
           </div>
           <div class="row" style="gap:4px;">
             <input class="grow" placeholder={tr("เพิ่มโดเมนหรือ IP/CIDR ที่อนุญาต", "Add allowed domain or IP/CIDR")} bind:value={wlPattern} style="padding:3px 6px;" />
@@ -1211,8 +1340,16 @@
             </thead>
             <tbody>
               {#each filteredWhitelists as w (w.id)}
+                {@const staleReason = staleWhitelistReasons.get(w.id)}
                 <tr>
-                  <td class="mono" style="color:var(--emerald);">{w.pattern}</td>
+                  <td class="mono" style="color:var(--emerald);">
+                    <div>{w.pattern}</div>
+                    {#if staleReason}
+                      <span class="badge rose" style="font-size:9.5px; margin-top:2px;">
+                        ⚠ {staleReasonLabel(staleReason)}
+                      </span>
+                    {/if}
+                  </td>
                   <td class="muted" style="font-size:11px;">{w.note ?? "-"}</td>
                   <td style="text-align:right;">
                     <button class="sm danger" onclick={async () => { await api.deleteWhitelist(w.id); await refresh(); }}>

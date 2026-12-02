@@ -1,10 +1,11 @@
 use crate::UiState;
 use packetweir_proto::{
-    BlockedEvent, DnsQueryLogEntry, EngineMode, EngineSettings, FilterListSubscription,
-    FirewallRule, HistoryQuery, HistoryRange, HistorySummary, InteractiveVerdictChoice,
-    InterfaceBinding, IpcRequest, IpcResponse, LiveFlow, NetworkProfileKind, PromptScope,
-    SecurityAlert, SimulationReport, SimulationRequest, StarterPresetKind, SystemConfigBackup,
-    TelemetrySnapshot, TrafficPolicy, WhitelistEntry,
+    BlockedEvent, CleanStaleRequest, CleanStaleResult, DnsQueryLogEntry, EngineMode,
+    EngineSettings, FilterListSubscription, FirewallRule, HistoryQuery, HistoryRange,
+    HistorySummary, InteractiveVerdictChoice, InterfaceBinding, IpcRequest, IpcResponse, LiveFlow,
+    NetworkProfileKind, PromptScope, SecurityAlert, SimulationReport, SimulationRequest,
+    StaleScanReport, StarterPresetKind, SystemConfigBackup, TelemetrySnapshot, TrafficPolicy,
+    WhitelistEntry,
 };
 use std::collections::HashMap;
 use tauri::window::Color;
@@ -379,6 +380,25 @@ pub async fn import_backup(
 ) -> Result<(), String> {
     exec(&state, IpcRequest::ImportBackup { backup }).await?;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn scan_stale_targets(state: State<'_, UiState>) -> Result<StaleScanReport, String> {
+    match exec(&state, IpcRequest::ScanStaleTargets).await? {
+        IpcResponse::StaleScan { report } => Ok(report),
+        _ => Err("Unexpected response for ScanStaleTargets".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn clean_stale_targets(
+    state: State<'_, UiState>,
+    req: CleanStaleRequest,
+) -> Result<CleanStaleResult, String> {
+    match exec(&state, IpcRequest::CleanStaleTargets { req }).await? {
+        IpcResponse::StaleCleaned { result } => Ok(result),
+        _ => Err("Unexpected response for CleanStaleTargets".into()),
+    }
 }
 
 #[tauri::command]

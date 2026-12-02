@@ -446,3 +446,44 @@ export interface SystemConfigBackup {
   filter_lists: FilterListSubscription[];
   whitelists: WhitelistEntry[];
 }
+
+export type StaleReason =
+  | "executable_not_found"
+  | "service_not_found"
+  | "package_not_found";
+
+export type StaleEntryKind =
+  | "firewall_rule"
+  | "traffic_policy"
+  | "whitelist_entry"
+  | "vip_app";
+
+export interface StaleTargetItem {
+  id: string;
+  kind: StaleEntryKind;
+  name: string;
+  app_selector: AppSelector;
+  reason: StaleReason;
+}
+
+export interface StaleScanReport {
+  stale_rule_ids: string[];
+  stale_policy_ids: string[];
+  stale_whitelist_ids: string[];
+  stale_vip_paths: string[];
+  items: StaleTargetItem[];
+}
+
+export interface CleanStaleRequest {
+  rule_ids?: string[];
+  policy_ids?: string[];
+  whitelist_ids?: string[];
+  vip_paths?: string[];
+}
+
+export interface CleanStaleResult {
+  deleted_rules: number;
+  deleted_policies: number;
+  deleted_whitelists: number;
+  deleted_vip_apps: number;
+}

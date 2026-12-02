@@ -1,16 +1,27 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type {
+    AppSelector,
     EngineMode,
     EngineSettings,
     InterfaceFailMode,
     NetworkProfileKind,
+    StaleEntryKind,
+    StaleScanReport,
+    StaleTargetItem,
     SystemConfigBackup,
     TelemetrySnapshot,
   } from "../lib/types";
   import { api } from "../lib/api";
   import { formatUptime } from "../lib/format";
-  import { APP_VERSION, engineModeLabel, profileLabel, tr } from "../lib/i18n.svelte";
+  import {
+    APP_VERSION,
+    engineModeLabel,
+    profileLabel,
+    staleKindLabel,
+    staleReasonLabel,
+    tr,
+  } from "../lib/i18n.svelte";
 
   type SettingsSubTab = "general" | "diagnostics" | "backup";
 
@@ -28,6 +39,111 @@
   let backupJson = $state("");
   let msg = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
+
+  // Stale / uninstalled app & service cleaner state
+  let staleScan = $state.raw<StaleScanReport | null>(null);
+  let staleScanning = $state(false);
+  let staleCleaning = $state(false);
+  let staleKindFilter = $state<"all" | StaleEntryKind>("all");
+  let staleSearch = $state("");
+  let selectedStaleKeys = $state.raw<string[]>([]);
+
+  function staleItemKey(item: StaleTargetItem): string {
+    return `${item.kind}:${item.id}`;
+  }
+
+  function selectorSummary(sel: AppSelector): string {
+    if (sel.kind === "exe_path") return sel.path;
+    if (sel.kind === "service") return `svchost [${sel.service_name}] (${sel.exe_path})`;
+    if (sel.kind === "package") return `UWP: ${sel.family_name}`;
+    return "*";
+  }
+
+  let visibleStaleItems = $derived.by(() => {
+    const items = staleScan?.items ?? [];
+    const q = staleSearch.trim().toLowerCase();
+    return items.filter((item) => {
+      if (staleKindFilter !== "all" && item.kind !== staleKindFilter) return false;
+      if (q) {
+        const hay = `${item.name} ${selectorSummary(item.app_selector)}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  let selectedKeySet = $derived(new Set(selectedStaleKeys));
+
+  async function scanStale(showToast = false) {
+    staleScanning = true;
+    errorMsg = null;
+    try {
+      const report = await api.scanStaleTargets();
+      staleScan = report;
+      selectedStaleKeys = report.items.map(staleItemKey);
+      if (showToast) {
+        msg =
+          report.items.length === 0
+            ? tr(
+                "ไม่พบกฎของโปรแกรมหรือบริการที่ถูกลบไปแล้ว — กฎทั้งหมดสะอาดเรียบร้อยดี",
+                "No rules or policies for uninstalled/missing apps or services found"
+              )
+            : tr(
+                `ตรวจพบรายการของแอป/บริการที่ไม่มีอยู่แล้ว ${report.items.length} รายการ`,
+                `Found ${report.items.length} stale entries for missing/uninstalled apps or services`
+              );
+      }
+    } catch (e) {
+      errorMsg = tr(`สแกนหารายการค้างไม่สำเร็จ: ${e}`, `Failed to scan stale entries: ${e}`);
+    } finally {
+      staleScanning = false;
+    }
+  }
+
+  function toggleStaleKey(key: string) {
+    if (selectedKeySet.has(key)) {
+      selectedStaleKeys = selectedStaleKeys.filter((k) => k !== key);
+    } else {
+      selectedStaleKeys = [...selectedStaleKeys, key];
+    }
+  }
+
+  function selectAllVisibleStale() {
+    const next = new Set(selectedStaleKeys);
+    for (const item of visibleStaleItems) next.add(staleItemKey(item));
+    selectedStaleKeys = [...next];
+  }
+
+  function deselectAllStale() {
+    selectedStaleKeys = [];
+  }
+
+  async function cleanSelectedStale() {
+    if (!staleScan || selectedStaleKeys.length === 0) return;
+    staleCleaning = true;
+    errorMsg = null;
+    try {
+      const chosen = staleScan.items.filter((i) => selectedKeySet.has(staleItemKey(i)));
+      const res = await api.cleanStaleTargets({
+        rule_ids: chosen.filter((i) => i.kind === "firewall_rule").map((i) => i.id),
+        policy_ids: chosen.filter((i) => i.kind === "traffic_policy").map((i) => i.id),
+        whitelist_ids: chosen.filter((i) => i.kind === "whitelist_entry").map((i) => i.id),
+        vip_paths: chosen.filter((i) => i.kind === "vip_app").map((i) => i.id),
+      });
+      const total =
+        res.deleted_rules + res.deleted_policies + res.deleted_whitelists + res.deleted_vip_apps;
+      msg = tr(
+        `ล้างรายการเก่าเรียบร้อยแล้วทั้งหมด ${total} รายการ (${res.deleted_rules} กฎไฟร์วอลล์, ${res.deleted_policies} นโยบาย, ${res.deleted_whitelists} Whitelist, ${res.deleted_vip_apps} แอป VIP)`,
+        `Cleaned ${total} stale entries (${res.deleted_rules} rules, ${res.deleted_policies} policies, ${res.deleted_whitelists} whitelists, ${res.deleted_vip_apps} VIP apps)`
+      );
+      await scanStale(false);
+      await refresh();
+    } catch (e) {
+      errorMsg = tr(`ลบรายการเก่าไม่สำเร็จ: ${e}`, `Failed to clean stale entries: ${e}`);
+    } finally {
+      staleCleaning = false;
+    }
+  }
 
   async function refresh() {
     errorMsg = null;
@@ -101,6 +217,7 @@
       `ดึงกฎจาก Windows Firewall เดิมเข้ามา ${count} รายการแล้ว`,
       `Imported ${count} rules from Windows Firewall`
     );
+    await scanStale(false);
   }
 
   async function doExport() {
@@ -162,9 +279,12 @@
     </button>
     <button
       class="subtab-btn {activeSubTab === 'backup' ? 'active' : ''}"
-      onclick={() => (activeSubTab = "backup")}
+      onclick={() => {
+        activeSubTab = "backup";
+        scanStale(false);
+      }}
     >
-      💾 {tr("สำรองข้อมูล & นำเข้ากฎ", "Backup & Import")}
+      💾 {tr("สำรองข้อมูล, นำเข้า & ล้างกฎเก่า", "Backup, Import & Cleanup")}
     </button>
     <span class="badge cyan mono" style="margin-left:auto;">PacketWeir v{APP_VERSION}</span>
   </div>
@@ -367,6 +487,108 @@
           </span>
         </div>
         <button class="primary" onclick={importWinFw}>📥 {tr("ดึงกฎ Windows Firewall", "Import Windows Firewall")}</button>
+      </div>
+
+      <!-- Stale / Uninstalled App & Service Cleaner -->
+      <div class="card col" style="gap:8px; border-color:{(staleScan?.items.length ?? 0) > 0 ? 'rgba(244, 63, 94, 0.45)' : 'var(--border)'};">
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div class="col" style="gap:2px;">
+            <strong>
+              🧹 {tr(
+                "ตรวจสอบและล้างกฎของแอปหรือบริการที่ถูกลบ / ถอนการติดตั้งไปแล้ว",
+                "Scan & Clean Rules for Uninstalled or Deleted Apps & Services"
+              )}
+            </strong>
+            <span class="muted" style="font-size:11.5px;">
+              {tr(
+                "ตรวจสอบไฟล์ .exe, Windows Services และแอป UWP ในกฎไฟร์วอลล์, นโยบายสปีด/สายเน็ต/DNS, Whitelist และรายการ VIP แล้วลบของเก่าทิ้งในคลิกเดียว",
+                "Verifies .exe binaries, Windows Services, and UWP packages across Firewall Rules, Speed/NIC/DNS Policies, Whitelists, and VIP Apps."
+              )}
+            </span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button class="sm primary" disabled={staleScanning} onclick={() => scanStale(true)}>
+              🔍 {staleScanning ? tr("กำลังสแกน...", "Scanning...") : tr("สแกนหากฎค้าง", "Scan Now")}
+            </button>
+            {#if (staleScan?.items.length ?? 0) > 0}
+              <button
+                class="sm danger"
+                disabled={staleCleaning || selectedStaleKeys.length === 0}
+                onclick={cleanSelectedStale}
+              >
+                🗑 {staleCleaning
+                  ? tr("กำลังลบ...", "Cleaning...")
+                  : tr(`ลบที่เลือก (${selectedStaleKeys.length})`, `Delete Selected (${selectedStaleKeys.length})`)}
+              </button>
+            {/if}
+          </div>
+        </div>
+
+        {#if staleScan}
+          {#if staleScan.items.length === 0}
+            <div class="badge green" style="padding:6px 10px;">
+              ✓ {tr(
+                "สะอาดเรียบร้อย — ไม่พบกฎหรือนโยบายของแอป/บริการที่ถูกลบไปแล้ว",
+                "All clean — no stale rules or policies pointing to missing apps/services"
+              )}
+            </div>
+          {:else}
+            <div class="filter-bar">
+              <input
+                style="min-width:180px; flex:1; max-width:260px;"
+                placeholder={tr("ค้นหาชื่อกฎ / Path / บริการ...", "Search rule / path / service...")}
+                bind:value={staleSearch}
+              />
+              <select bind:value={staleKindFilter}>
+                <option value="all">{tr(`ทุกประเภท (${staleScan.items.length})`, `All Types (${staleScan.items.length})`)}</option>
+                <option value="firewall_rule">{tr(`กฎไฟร์วอลล์ (${staleScan.stale_rule_ids.length})`, `Firewall Rules (${staleScan.stale_rule_ids.length})`)}</option>
+                <option value="traffic_policy">{tr(`นโยบายสปีด / สายเน็ต / DNS (${staleScan.stale_policy_ids.length})`, `Traffic Policies (${staleScan.stale_policy_ids.length})`)}</option>
+                <option value="whitelist_entry">{tr(`Whitelist (${staleScan.stale_whitelist_ids.length})`, `Whitelists (${staleScan.stale_whitelist_ids.length})`)}</option>
+                <option value="vip_app">{tr(`แอป VIP (${staleScan.stale_vip_paths.length})`, `VIP Apps (${staleScan.stale_vip_paths.length})`)}</option>
+              </select>
+              <button class="sm" onclick={selectAllVisibleStale}>{tr("เลือกทั้งหมด", "Select All")}</button>
+              <button class="sm" onclick={deselectAllStale}>{tr("ไม่เลือกเลย", "Clear")}</button>
+            </div>
+
+            <div style="max-height:240px; overflow:auto; border:1px solid var(--border); border-radius:6px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:30px;"></th>
+                    <th>{tr("ประเภท", "Type")}</th>
+                    <th>{tr("ชื่อรายการ", "Entry Name")}</th>
+                    <th>{tr("เป้าหมายเดิม", "Missing Target")}</th>
+                    <th>{tr("สาเหตุ", "Reason")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each visibleStaleItems as item (staleItemKey(item))}
+                    {@const key = staleItemKey(item)}
+                    <tr>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={selectedKeySet.has(key)}
+                          onchange={() => toggleStaleKey(key)}
+                        />
+                      </td>
+                      <td style="white-space:nowrap;">
+                        <span class="badge muted">{staleKindLabel(item.kind)}</span>
+                      </td>
+                      <td style="font-weight:600;">{item.name}</td>
+                      <td class="mono muted truncate" style="max-width:280px;" title={selectorSummary(item.app_selector)}>
+                        {selectorSummary(item.app_selector)}
+                      </td>
+                      <td style="white-space:nowrap;">
+                        <span class="badge rose">⚠ {staleReasonLabel(item.reason)}</span>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        {/if}
       </div>
 
       <!-- JSON Backup Export / Import -->

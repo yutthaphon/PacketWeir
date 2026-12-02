@@ -959,6 +959,62 @@ pub struct SystemConfigBackup {
     pub whitelists: Vec<WhitelistEntry>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StaleReason {
+    ExecutableNotFound,
+    ServiceNotFound,
+    PackageNotFound,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StaleEntryKind {
+    FirewallRule,
+    TrafficPolicy,
+    WhitelistEntry,
+    VipApp,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StaleTargetItem {
+    /// UUID string for FirewallRule / TrafficPolicy / WhitelistEntry, or executable path for VipApp.
+    pub id: String,
+    pub kind: StaleEntryKind,
+    pub name: String,
+    pub app_selector: AppSelector,
+    pub reason: StaleReason,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct StaleScanReport {
+    pub stale_rule_ids: Vec<Uuid>,
+    pub stale_policy_ids: Vec<Uuid>,
+    pub stale_whitelist_ids: Vec<Uuid>,
+    pub stale_vip_paths: Vec<String>,
+    pub items: Vec<StaleTargetItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CleanStaleRequest {
+    #[serde(default)]
+    pub rule_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub policy_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub whitelist_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub vip_paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CleanStaleResult {
+    pub deleted_rules: usize,
+    pub deleted_policies: usize,
+    pub deleted_whitelists: usize,
+    pub deleted_vip_apps: usize,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

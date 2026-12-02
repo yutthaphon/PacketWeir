@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   BlockedEvent,
+  CleanStaleRequest,
+  CleanStaleResult,
   DnsQueryLogEntry,
   EngineMode,
   EngineSettings,
@@ -17,6 +19,7 @@ import type {
   SecurityAlert,
   SimulationReport,
   SimulationRequest,
+  StaleScanReport,
   StarterPresetKind,
   SystemConfigBackup,
   TelemetrySnapshot,
@@ -90,6 +93,9 @@ export const api = {
 
   exportBackup: () => invoke<SystemConfigBackup>("export_backup"),
   importBackup: (backup: SystemConfigBackup) => invoke<void>("import_backup", { backup }),
+  scanStaleTargets: () => invoke<StaleScanReport>("scan_stale_targets"),
+  cleanStaleTargets: (req: CleanStaleRequest) =>
+    invoke<CleanStaleResult>("clean_stale_targets", { req }),
   panicReset: () => invoke<void>("panic_reset"),
   installAndStartService: () => invoke<void>("install_and_start_service"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),

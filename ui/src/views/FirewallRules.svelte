@@ -15,6 +15,8 @@
     RuleAction,
     RuleDirection,
     SimulationReport,
+    StaleReason,
+    StaleScanReport,
     StarterPresetKind,
     TelemetrySnapshot,
     TrafficPolicy,
@@ -29,11 +31,21 @@
     priorityLabel,
     profileLabel,
     simStatusLabel,
+    staleReasonLabel,
     tr,
   } from "../lib/i18n.svelte";
 
   type SubTab = "list" | "create" | "simulator";
-  type RuleFilterKind = "all" | "allow" | "block" | "ask" | "enabled" | "disabled" | "with_policy";
+  type RuleFilterKind =
+    | "all"
+    | "allow"
+    | "block"
+    | "ask"
+    | "enabled"
+    | "disabled"
+    | "with_policy"
+    | "missing"
+    | "installed";
   type RuleSortKey = "priority" | "name" | "target" | "action" | "direction" | "policy" | "created";
 
   let { snapshot = null }: { snapshot?: TelemetrySnapshot | null } = $props();
@@ -41,9 +53,13 @@
   let subTab = $state<SubTab>("list");
   let rules = $state.raw<FirewallRule[]>([]);
   let policies = $state.raw<TrafficPolicy[]>([]);
+  let staleScan = $state.raw<StaleScanReport | null>(null);
   let settings = $state<EngineSettings | null>(null);
   let msg = $state<string | null>(null);
   let errorMsg = $state<string | null>(null);
+  let showCleanConfirm = $state(false);
+  let includeStalePolicies = $state(true);
+  let cleaningStale = $state(false);
 
   // List filter & order controls
   let ruleSearch = $state("");
@@ -121,19 +137,88 @@
   async function refresh() {
     errorMsg = null;
     try {
-      const [r, p, s] = await Promise.all([
+      const [r, p, s, scan] = await Promise.all([
         api.listRules(),
         api.listPolicies(),
         api.getSettings(),
+        api.scanStaleTargets(),
       ]);
       rules = r;
       policies = p;
       settings = s;
+      staleScan = scan;
       if (!editingTargetRule) {
         formFailMode = s.default_interface_fail_mode ?? "auto_failover";
       }
     } catch (e) {
       errorMsg = tr(`โหลดข้อมูลกฎไฟร์วอลล์ไม่สำเร็จ: ${e}`, `Failed to load firewall rules: ${e}`);
+    }
+  }
+
+  let staleRuleReasons = $derived.by(() => {
+    const map = new Map<string, StaleReason>();
+    for (const item of staleScan?.items ?? []) {
+      if (item.kind === "firewall_rule") {
+        map.set(item.id, item.reason);
+      }
+    }
+    return map;
+  });
+
+  let staleRuleCount = $derived(staleRuleReasons.size);
+  let stalePolicyCount = $derived(staleScan?.stale_policy_ids.length ?? 0);
+
+  async function openCleanStaleFlow() {
+    errorMsg = null;
+    try {
+      const scan = await api.scanStaleTargets();
+      staleScan = scan;
+      if (scan.stale_rule_ids.length === 0 && scan.stale_policy_ids.length === 0) {
+        showCleanConfirm = false;
+        msg = tr(
+          "ตรวจสอบแล้ว — กฎและนโยบายทั้งหมดชี้ไปยังโปรแกรมและบริการที่ยังติดตั้งอยู่ในเครื่องครบถ้วน",
+          "Verified — all rules and policies point to installed apps and services"
+        );
+        return;
+      }
+      if (scan.stale_rule_ids.length > 0) {
+        ruleFilter = "missing";
+      }
+      includeStalePolicies = scan.stale_policy_ids.length > 0;
+      showCleanConfirm = true;
+    } catch (e) {
+      errorMsg = tr(`ตรวจสอบแอปที่ถูกลบไม่สำเร็จ: ${e}`, `Failed to scan uninstalled targets: ${e}`);
+    }
+  }
+
+  async function confirmCleanStaleRules() {
+    if (!staleScan) return;
+    cleaningStale = true;
+    errorMsg = null;
+    try {
+      const visibleStaleIds = visibleRules
+        .filter((r) => staleRuleReasons.has(r.id))
+        .map((r) => r.id);
+      const targetRuleIds =
+        visibleStaleIds.length > 0 ? visibleStaleIds : staleScan.stale_rule_ids;
+      const targetPolicyIds = includeStalePolicies ? staleScan.stale_policy_ids : [];
+      const res = await api.cleanStaleTargets({
+        rule_ids: targetRuleIds,
+        policy_ids: targetPolicyIds,
+      });
+      showCleanConfirm = false;
+      if (ruleFilter === "missing") {
+        ruleFilter = "all";
+      }
+      msg = tr(
+        `เคลียร์กฎของแอป/บริการที่ไม่มีอยู่แล้วสำเร็จ (ลบ ${res.deleted_rules} กฎไฟร์วอลล์, ${res.deleted_policies} นโยบายสปีด/สายเน็ต/DNS)`,
+        `Cleaned uninstalled app/service entries (removed ${res.deleted_rules} firewall rules, ${res.deleted_policies} policies)`
+      );
+      await refresh();
+    } catch (e) {
+      errorMsg = tr(`ลบกฎค้างไม่สำเร็จ: ${e}`, `Failed to clean stale rules: ${e}`);
+    } finally {
+      cleaningStale = false;
     }
   }
 
@@ -282,6 +367,8 @@
     else if (ruleFilter === "enabled") list = list.filter((r) => r.enabled);
     else if (ruleFilter === "disabled") list = list.filter((r) => !r.enabled);
     else if (ruleFilter === "with_policy") list = list.filter((r) => policyRank(r) > 0);
+    else if (ruleFilter === "missing") list = list.filter((r) => staleRuleReasons.has(r.id));
+    else if (ruleFilter === "installed") list = list.filter((r) => !staleRuleReasons.has(r.id));
 
     const dir = ruleSortAsc ? 1 : -1;
     list.sort((a, b) => {
@@ -825,6 +912,10 @@
             <option value="enabled">{tr("ที่เปิดใช้งานอยู่", "Enabled Only")}</option>
             <option value="disabled">{tr("ที่ปิดไว้", "Disabled Only")}</option>
             <option value="with_policy">{tr("มีจำกัดสปีด / แยกสายเน็ต", "With Speed / NIC Policy")}</option>
+            <option value="missing">
+              ⚠ {tr(`เฉพาะแอป/บริการที่ไม่มีอยู่แล้ว (${staleRuleCount})`, `Missing / Uninstalled (${staleRuleCount})`)}
+            </option>
+            <option value="installed">{tr("✓ เฉพาะแอปที่ยังมีอยู่ในเครื่อง", "✓ Installed / Valid Only")}</option>
           </select>
           <select bind:value={ruleSortBy}>
             <option value="priority">{tr("เรียง: ลำดับความสำคัญ", "Sort: Priority")}</option>
@@ -839,15 +930,76 @@
             {ruleSortAsc ? "▲" : "▼"}
           </button>
         </div>
-        <div class="row" style="gap:8px;">
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
           <span class="muted mono" style="font-size:11px;">
             {visibleRules.length}/{rules.length} {tr("กฎ", "rules")}
           </span>
+          <button
+            class="sm {staleRuleCount > 0 ? 'danger' : ''}"
+            onclick={openCleanStaleFlow}
+            title={tr(
+              "ตรวจสอบและล้างกฎของโปรแกรมหรือบริการที่ถูกลบ/ถอนการติดตั้งไปแล้ว",
+              "Scan and clean rules pointing to uninstalled or deleted apps/services"
+            )}
+          >
+            🧹 {staleRuleCount > 0
+              ? tr(`ล้างแอปที่ถูกลบ (${staleRuleCount})`, `Clean Missing (${staleRuleCount})`)
+              : tr("เช็คแอปที่ถูกลบ", "Check Missing")}
+          </button>
           <button class="sm primary" onclick={startNewRule}>
             + {tr("สร้างกฎใหม่", "Create Rule")}
           </button>
         </div>
       </div>
+
+      {#if showCleanConfirm}
+        {@const visibleStaleCount = visibleRules.filter((r) => staleRuleReasons.has(r.id)).length}
+        <div
+          class="row"
+          style="justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:8px; padding:8px 10px; border-radius:6px; background:rgba(244, 63, 94, 0.12); border:1px solid rgba(244, 63, 94, 0.45);"
+        >
+          <div class="col" style="gap:4px;">
+            <strong style="color:var(--rose); font-size:12px;">
+              ⚠ {tr(
+                `พบกฎของแอปหรือบริการที่ไม่มีอยู่ในเครื่องแล้ว ${staleRuleCount} กฎ (กำลังแสดง ${visibleStaleCount} กฎ)`,
+                `Found ${staleRuleCount} firewall rules for missing/uninstalled apps or services (${visibleStaleCount} shown)`
+              )}
+            </strong>
+            {#if stalePolicyCount > 0}
+              <label class="row" style="font-size:11.5px; cursor:pointer;">
+                <input type="checkbox" bind:checked={includeStalePolicies} />
+                {tr(
+                  `ลบนโยบายจำกัดสปีด / สายเน็ต / Split DNS ของแอปที่ถูกลบไปด้วย (${stalePolicyCount} รายการ)`,
+                  `Also delete Speed / Multi-WAN / Split DNS policies for missing apps (${stalePolicyCount})`
+                )}
+              </label>
+            {/if}
+          </div>
+          <div class="row" style="gap:6px;">
+            <button
+              class="sm danger"
+              disabled={cleaningStale || (visibleStaleCount === 0 && (!includeStalePolicies || stalePolicyCount === 0))}
+              onclick={confirmCleanStaleRules}
+            >
+              🗑 {cleaningStale
+                ? tr("กำลังลบ...", "Cleaning...")
+                : tr(
+                    `ยืนยันลบ (${visibleStaleCount > 0 ? visibleStaleCount : staleRuleCount} กฎ${includeStalePolicies && stalePolicyCount > 0 ? ` + ${stalePolicyCount} นโยบาย` : ""})`,
+                    `Confirm Delete (${visibleStaleCount > 0 ? visibleStaleCount : staleRuleCount} rules${includeStalePolicies && stalePolicyCount > 0 ? ` + ${stalePolicyCount} policies` : ""})`
+                  )}
+            </button>
+            <button
+              class="sm"
+              onclick={() => {
+                showCleanConfirm = false;
+                if (ruleFilter === "missing") ruleFilter = "all";
+              }}
+            >
+              {tr("ยกเลิก", "Cancel")}
+            </button>
+          </div>
+        </div>
+      {/if}
     </div>
 
     <!-- Full-Height Scrollable Active Rules Table -->
@@ -879,6 +1031,7 @@
               {@const ipsText = formatIpMatches(r.remote_ips)}
               {@const rPortsText = formatPortRanges(r.remote_ports)}
               {@const lPortsText = formatPortRanges(r.local_ports)}
+              {@const staleReason = staleRuleReasons.get(r.id)}
               <tr>
                 <td>
                   <input type="checkbox" checked={r.enabled} onchange={() => toggleRule(r)} />
@@ -904,8 +1057,13 @@
                     · [{r.profile_scope.map((p) => profileLabel(p)).join(", ")}]
                   </div>
                 </td>
-                <td class="mono truncate" style="max-width:210px;" title={formatSelector(r.app_selector)}>
-                  {formatSelector(r.app_selector)}
+                <td style="max-width:240px;" title={formatSelector(r.app_selector)}>
+                  <div class="mono truncate">{formatSelector(r.app_selector)}</div>
+                  {#if staleReason}
+                    <span class="badge rose" style="font-size:9.5px; margin-top:2px;">
+                      ⚠ {staleReasonLabel(staleReason)}
+                    </span>
+                  {/if}
                 </td>
                 <td style="white-space:nowrap;">
                   <span class="badge {r.action === 'block' ? 'rose' : r.action === 'allow' ? 'green' : 'amber'}">

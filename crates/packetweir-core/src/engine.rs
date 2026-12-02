@@ -16,17 +16,19 @@ use chrono::{Datelike, Local, Timelike};
 use dashmap::{DashMap, DashSet};
 use etherparse::{NetSlice, SlicedPacket, TransportSlice};
 use packetweir_proto::{
-    AlertKind, AlertSeverity, AppIdentity, AppLiveStats, AppSelector, BlockedEvent, EngineMode,
-    EngineSettings, EngineStatus, FilterListSubscription, FirewallRule, FlowDirection,
-    FlowProtocol, FlowVerdict, HostSource, InteractiveVerdictChoice, IpMatch, IpcRequest,
-    IpcResponse, LiveFlow, NetworkProfileKind, PromptScope, ProtocolFilter, QuotaExceedAction,
-    RuleAction, RuleDirection, RuleSchedule, SecurityAlert, SimulationReport, SimulationRequest,
-    SimulationStep, SpeedSample, TelemetrySnapshot, TrafficPolicy, TrafficPriority, WhitelistEntry,
+    AlertKind, AlertSeverity, AppIdentity, AppLiveStats, AppSelector, BlockedEvent,
+    CleanStaleRequest, CleanStaleResult, EngineMode, EngineSettings, EngineStatus,
+    FilterListSubscription, FirewallRule, FlowDirection, FlowProtocol, FlowVerdict, HostSource,
+    InteractiveVerdictChoice, IpMatch, IpcRequest, IpcResponse, LiveFlow, NetworkProfileKind,
+    PromptScope, ProtocolFilter, QuotaExceedAction, RuleAction, RuleDirection, RuleSchedule,
+    SecurityAlert, SimulationReport, SimulationRequest, SimulationStep, SpeedSample,
+    StaleEntryKind, StaleScanReport, StaleTargetItem, TelemetrySnapshot, TrafficPolicy,
+    TrafficPriority, WhitelistEntry,
 };
 use packetweir_sys::{
     build_selective_divert_filter, current_privilege_level, current_process_ram_kb,
-    panic_cleanup_wfp, stop_windivert_driver_service, SystemInspector, WfpFirewall,
-    WinDivertHandle, WinDivertRuntime, WINDIVERT_LAYER_NETWORK,
+    panic_cleanup_wfp, stop_windivert_driver_service, StaleTargetScanner, SystemInspector,
+    WfpFirewall, WinDivertHandle, WinDivertRuntime, WINDIVERT_LAYER_NETWORK,
 };
 use parking_lot::{Condvar, Mutex, RwLock};
 use std::collections::{BinaryHeap, HashMap, VecDeque};
@@ -1571,6 +1573,12 @@ impl PacketWeirEngine {
                 self.apply_kernel_enforcement();
                 IpcResponse::Ok
             }
+            IpcRequest::ScanStaleTargets => IpcResponse::StaleScan {
+                report: self.scan_stale_targets(),
+            },
+            IpcRequest::CleanStaleTargets { req } => IpcResponse::StaleCleaned {
+                result: self.clean_stale_targets(req),
+            },
             IpcRequest::PanicReset => {
                 warn!("Emergency Panic Reset requested via IPC/UI!");
                 {
@@ -1587,6 +1595,159 @@ impl PacketWeirEngine {
                 IpcResponse::Ok
             }
         }
+    }
+
+    /// Scans all FirewallRules, TrafficPolicies, per-app Whitelists, and Lockdown VIP apps
+    /// to identify entries pointing to deleted executables, uninstalled Windows services,
+    /// or uninstalled UWP/MSIX packages.
+    pub fn scan_stale_targets(&self) -> StaleScanReport {
+        let mut scanner = StaleTargetScanner::new();
+        let mut report = StaleScanReport::default();
+
+        let rules = self.rules.read().clone();
+        for rule in rules {
+            if let Some(reason) = scanner.check_selector(&rule.app_selector) {
+                report.stale_rule_ids.push(rule.id);
+                report.items.push(StaleTargetItem {
+                    id: rule.id.to_string(),
+                    kind: StaleEntryKind::FirewallRule,
+                    name: rule.name,
+                    app_selector: rule.app_selector,
+                    reason,
+                });
+            }
+        }
+
+        let policies = self.policies.read().clone();
+        for pol in policies {
+            if let Some(reason) = scanner.check_selector(&pol.app_selector) {
+                report.stale_policy_ids.push(pol.id);
+                report.items.push(StaleTargetItem {
+                    id: pol.id.to_string(),
+                    kind: StaleEntryKind::TrafficPolicy,
+                    name: pol.name,
+                    app_selector: pol.app_selector,
+                    reason,
+                });
+            }
+        }
+
+        let whitelists = self.whitelists.read().clone();
+        for wl in whitelists {
+            if let Some(reason) = scanner.check_selector(&wl.app_selector) {
+                report.stale_whitelist_ids.push(wl.id);
+                report.items.push(StaleTargetItem {
+                    id: wl.id.to_string(),
+                    kind: StaleEntryKind::WhitelistEntry,
+                    name: wl.pattern,
+                    app_selector: wl.app_selector,
+                    reason,
+                });
+            }
+        }
+
+        let vip_apps = self.settings.read().lockdown_vip_apps.clone();
+        for vip_path in vip_apps {
+            let selector = AppSelector::ExePath {
+                path: vip_path.clone(),
+            };
+            if let Some(reason) = scanner.check_selector(&selector) {
+                let short = std::path::Path::new(&vip_path)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&vip_path)
+                    .to_string();
+                report.stale_vip_paths.push(vip_path.clone());
+                report.items.push(StaleTargetItem {
+                    id: vip_path,
+                    kind: StaleEntryKind::VipApp,
+                    name: short,
+                    app_selector: selector,
+                    reason,
+                });
+            }
+        }
+
+        report
+    }
+
+    /// Batch-deletes selected stale FirewallRules, TrafficPolicies, WhitelistEntries, and VIP apps,
+    /// reloading in-memory state and synchronizing kernel WFP / WinDivert enforcement only ONCE.
+    pub fn clean_stale_targets(&self, req: CleanStaleRequest) -> CleanStaleResult {
+        let mut result = CleanStaleResult::default();
+        let mut needs_kernel_sync = false;
+
+        if !req.rule_ids.is_empty() {
+            let existing: std::collections::HashSet<Uuid> =
+                self.rules.read().iter().map(|r| r.id).collect();
+            for id in req.rule_ids {
+                if existing.contains(&id) && self.storage.delete_rule(id).is_ok() {
+                    result.deleted_rules += 1;
+                }
+            }
+            if result.deleted_rules > 0 {
+                *self.rules.write() = self.storage.list_rules();
+                needs_kernel_sync = true;
+            }
+        }
+
+        if !req.policy_ids.is_empty() {
+            let existing: std::collections::HashSet<Uuid> =
+                self.policies.read().iter().map(|p| p.id).collect();
+            for id in req.policy_ids {
+                if existing.contains(&id) && self.storage.delete_policy(id).is_ok() {
+                    result.deleted_policies += 1;
+                }
+            }
+            if result.deleted_policies > 0 {
+                *self.policies.write() = self.storage.list_policies();
+                needs_kernel_sync = true;
+            }
+        }
+
+        if !req.whitelist_ids.is_empty() {
+            let existing: std::collections::HashSet<Uuid> =
+                self.whitelists.read().iter().map(|w| w.id).collect();
+            for id in req.whitelist_ids {
+                if existing.contains(&id) && self.storage.delete_whitelist(id).is_ok() {
+                    self.filter_engine.remove_whitelist(id);
+                    result.deleted_whitelists += 1;
+                }
+            }
+            if result.deleted_whitelists > 0 {
+                *self.whitelists.write() = self.storage.list_whitelists();
+            }
+        }
+
+        if !req.vip_paths.is_empty() {
+            let drop_set: std::collections::HashSet<String> = req
+                .vip_paths
+                .iter()
+                .map(|p| p.trim().to_ascii_lowercase())
+                .collect();
+            let mut s = self.settings.write();
+            let before = s.lockdown_vip_apps.len();
+            s.lockdown_vip_apps
+                .retain(|p| !drop_set.contains(&p.trim().to_ascii_lowercase()));
+            let removed = before.saturating_sub(s.lockdown_vip_apps.len());
+            if removed > 0 {
+                result.deleted_vip_apps = removed;
+                let _ = self.storage.save_settings(&s);
+                needs_kernel_sync = true;
+            }
+        }
+
+        if needs_kernel_sync {
+            self.apply_kernel_enforcement();
+        }
+        info!(
+            "Cleaned stale targets: rules={}, policies={}, whitelists={}, vip_apps={}",
+            result.deleted_rules,
+            result.deleted_policies,
+            result.deleted_whitelists,
+            result.deleted_vip_apps
+        );
+        result
     }
 
     fn auto_block_scanner_ip(&self, ip: IpAddr, now_unix: i64) {
@@ -2889,6 +3050,152 @@ mod tests {
         }
         eng.handle_request(IpcRequest::SetLockdownMode { enabled: false }, false)
             .await;
+
+        // Test Stale / Uninstalled App & Service Scan + Batch Cleanup
+        let stale_rule_id = Uuid::new_v4();
+        let stale_svc_rule_id = Uuid::new_v4();
+        let valid_rule_id = Uuid::new_v4();
+        let stale_pol_id = Uuid::new_v4();
+        let now_ts = chrono::Utc::now().timestamp();
+        eng.handle_request(
+            IpcRequest::UpsertRule {
+                rule: FirewallRule {
+                    id: stale_rule_id,
+                    name: "Stale Deleted Exe".into(),
+                    enabled: true,
+                    profile_scope: vec![NetworkProfileKind::All],
+                    app_selector: AppSelector::ExePath {
+                        path: r"C:\NonExistent_PW_Smoke_999\removed.exe".into(),
+                    },
+                    direction: RuleDirection::Outbound,
+                    action: RuleAction::Block,
+                    protocol: ProtocolFilter::Any,
+                    remote_ips: vec![],
+                    remote_countries: vec![],
+                    remote_ports: vec![],
+                    local_ports: vec![],
+                    schedule: None,
+                    priority_order: 1,
+                    match_child_processes: false,
+                    created_at: now_ts,
+                },
+            },
+            false,
+        )
+        .await;
+        eng.handle_request(
+            IpcRequest::UpsertRule {
+                rule: FirewallRule {
+                    id: stale_svc_rule_id,
+                    name: "Stale Removed Service".into(),
+                    enabled: true,
+                    profile_scope: vec![NetworkProfileKind::All],
+                    app_selector: AppSelector::Service {
+                        exe_path: r"C:\Windows\System32\svchost.exe".into(),
+                        service_name: "PW_UninstalledSvc_Smoke_999".into(),
+                    },
+                    direction: RuleDirection::Outbound,
+                    action: RuleAction::Block,
+                    protocol: ProtocolFilter::Any,
+                    remote_ips: vec![],
+                    remote_countries: vec![],
+                    remote_ports: vec![],
+                    local_ports: vec![],
+                    schedule: None,
+                    priority_order: 1,
+                    match_child_processes: false,
+                    created_at: now_ts,
+                },
+            },
+            false,
+        )
+        .await;
+        eng.handle_request(
+            IpcRequest::UpsertRule {
+                rule: FirewallRule {
+                    id: valid_rule_id,
+                    name: "Valid System Cmd".into(),
+                    enabled: true,
+                    profile_scope: vec![NetworkProfileKind::All],
+                    app_selector: AppSelector::ExePath {
+                        path: r"C:\Windows\System32\cmd.exe".into(),
+                    },
+                    direction: RuleDirection::Outbound,
+                    action: RuleAction::Allow,
+                    protocol: ProtocolFilter::Any,
+                    remote_ips: vec![],
+                    remote_countries: vec![],
+                    remote_ports: vec![],
+                    local_ports: vec![],
+                    schedule: None,
+                    priority_order: 1,
+                    match_child_processes: false,
+                    created_at: now_ts,
+                },
+            },
+            false,
+        )
+        .await;
+        eng.handle_request(
+            IpcRequest::UpsertPolicy {
+                policy: TrafficPolicy {
+                    id: stale_pol_id,
+                    name: "Stale Policy".into(),
+                    enabled: true,
+                    app_selector: AppSelector::ExePath {
+                        path: r"C:\NonExistent_PW_Smoke_999\removed.exe".into(),
+                    },
+                    priority: TrafficPriority::Low,
+                    dscp_marking: false,
+                    max_upload_bps: Some(64 * 1024),
+                    max_download_bps: None,
+                    quota: None,
+                    interface_binding: None,
+                    dns_policy: None,
+                    match_child_processes: false,
+                },
+            },
+            false,
+        )
+        .await;
+
+        let scan_report = match eng.handle_request(IpcRequest::ScanStaleTargets, false).await {
+            IpcResponse::StaleScan { report } => report,
+            other => panic!("expected StaleScan, got {:?}", other),
+        };
+        assert!(scan_report.stale_rule_ids.contains(&stale_rule_id));
+        assert!(scan_report.stale_rule_ids.contains(&stale_svc_rule_id));
+        assert!(!scan_report.stale_rule_ids.contains(&valid_rule_id));
+        assert!(scan_report.stale_policy_ids.contains(&stale_pol_id));
+
+        match eng
+            .handle_request(
+                IpcRequest::CleanStaleTargets {
+                    req: CleanStaleRequest {
+                        rule_ids: vec![stale_rule_id, stale_svc_rule_id],
+                        policy_ids: vec![stale_pol_id],
+                        whitelist_ids: vec![],
+                        vip_paths: vec![],
+                    },
+                },
+                false,
+            )
+            .await
+        {
+            IpcResponse::StaleCleaned { result } => {
+                assert_eq!(result.deleted_rules, 2);
+                assert_eq!(result.deleted_policies, 1);
+            }
+            other => panic!("expected StaleCleaned, got {:?}", other),
+        }
+        match eng.handle_request(IpcRequest::ListRules, false).await {
+            IpcResponse::Rules { rules } => {
+                assert!(rules.iter().any(|r| r.id == valid_rule_id));
+                assert!(!rules.iter().any(|r| r.id == stale_rule_id));
+                assert!(!rules.iter().any(|r| r.id == stale_svc_rule_id));
+            }
+            other => panic!("expected Rules, got {:?}", other),
+        }
 
         eng.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

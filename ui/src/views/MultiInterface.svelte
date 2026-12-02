@@ -4,12 +4,14 @@
     AppSelector,
     EngineSettings,
     InterfaceFailMode,
+    StaleReason,
+    StaleScanReport,
     TelemetrySnapshot,
     TrafficPolicy,
   } from "../lib/types";
   import { api } from "../lib/api";
   import { formatLinkMbps, formatSpeed, newUuid } from "../lib/format";
-  import { tr } from "../lib/i18n.svelte";
+  import { staleReasonLabel, tr } from "../lib/i18n.svelte";
 
   type WanSubTab = "interfaces" | "bindings";
   type NicSortKey = "status" | "ping" | "speed" | "link" | "name";
@@ -19,6 +21,7 @@
 
   let activeSubTab = $state<WanSubTab>("interfaces");
   let policies = $state.raw<TrafficPolicy[]>([]);
+  let staleScan = $state.raw<StaleScanReport | null>(null);
   let settings = $state<EngineSettings | null>(null);
   let editingBinding = $state<TrafficPolicy | null>(null);
   let exePath = $state("");
@@ -27,6 +30,8 @@
   let maxLatencyMs = $state(350);
   let maxLossPct = $state(25);
   let msg = $state<string | null>(null);
+  let showCleanConfirm = $state(false);
+  let cleaningStale = $state(false);
 
   // Interface sub-tab filters & order
   let nicSearch = $state("");
@@ -36,7 +41,7 @@
 
   // Bindings sub-tab filters & order
   let bindSearch = $state("");
-  let bindModeFilter = $state<"all" | InterfaceFailMode>("all");
+  let bindModeFilter = $state<"all" | InterfaceFailMode | "missing">("all");
   let bindSortKey = $state<BindSortKey>("name");
   let bindSortDir = $state<"asc" | "desc">("asc");
 
@@ -107,10 +112,24 @@
     });
   });
 
+  let stalePolicyReasons = $derived.by(() => {
+    const map = new Map<string, StaleReason>();
+    for (const item of staleScan?.items ?? []) {
+      if (item.kind === "traffic_policy") {
+        map.set(item.id, item.reason);
+      }
+    }
+    return map;
+  });
+
+  let staleBoundPolicies = $derived(boundPolicies.filter((p) => stalePolicyReasons.has(p.id)));
+
   let visibleBindings = $derived.by(() => {
     const q = bindSearch.trim().toLowerCase();
     const filtered = boundPolicies.filter((p) => {
-      if (bindModeFilter !== "all" && p.interface_binding?.fail_mode !== bindModeFilter) {
+      if (bindModeFilter === "missing") {
+        if (!stalePolicyReasons.has(p.id)) return false;
+      } else if (bindModeFilter !== "all" && p.interface_binding?.fail_mode !== bindModeFilter) {
         return false;
       }
       if (q) {
@@ -161,9 +180,14 @@
   }
 
   async function refresh() {
-    const [pols, st] = await Promise.all([api.listPolicies(), api.getSettings()]);
+    const [pols, st, scan] = await Promise.all([
+      api.listPolicies(),
+      api.getSettings(),
+      api.scanStaleTargets(),
+    ]);
     policies = pols;
     settings = st;
+    staleScan = scan;
     if (!editingBinding) {
       failMode = st.default_interface_fail_mode ?? "auto_failover";
     }
@@ -171,6 +195,43 @@
     maxLossPct = st.failover_max_loss_pct ?? 25;
     if (selectedIfIdx === 0 && interfaces.length > 0) {
       selectedIfIdx = interfaces[0].if_index;
+    }
+  }
+
+  async function openCleanStaleFlow() {
+    const scan = await api.scanStaleTargets();
+    staleScan = scan;
+    const staleIds = new Set(scan.stale_policy_ids);
+    const matching = boundPolicies.filter((p) => staleIds.has(p.id));
+    if (matching.length === 0) {
+      showCleanConfirm = false;
+      msg = tr(
+        "ตรวจสอบแล้ว — รายการผูกสายเน็ตทั้งหมดชี้ไปยังแอปที่ยังติดตั้งอยู่ครบถ้วน",
+        "Verified — all interface bindings point to installed apps"
+      );
+      return;
+    }
+    bindModeFilter = "missing";
+    showCleanConfirm = true;
+  }
+
+  async function confirmCleanStaleBindings() {
+    cleaningStale = true;
+    try {
+      const visibleIds = visibleBindings
+        .filter((p) => stalePolicyReasons.has(p.id))
+        .map((p) => p.id);
+      const ids = visibleIds.length > 0 ? visibleIds : staleBoundPolicies.map((p) => p.id);
+      const res = await api.cleanStaleTargets({ policy_ids: ids });
+      showCleanConfirm = false;
+      if (bindModeFilter === "missing") bindModeFilter = "all";
+      msg = tr(
+        `ลบการผูกสายเน็ตของแอปที่ไม่มีอยู่แล้ว ${res.deleted_policies} รายการแล้ว`,
+        `Removed ${res.deleted_policies} stale interface bindings for uninstalled apps`
+      );
+      await refresh();
+    } finally {
+      cleaningStale = false;
     }
   }
 
@@ -553,6 +614,9 @@
         <option value="all">{tr("โหมดสายหลุด: ทั้งหมด", "Fail Mode: All")}</option>
         <option value="auto_failover">Auto-Failover</option>
         <option value="strict_kill_switch">Strict Kill-Switch</option>
+        <option value="missing">
+          ⚠ {tr(`เฉพาะแอปที่ไม่มีอยู่แล้ว (${staleBoundPolicies.length})`, `Missing Apps (${staleBoundPolicies.length})`)}
+        </option>
       </select>
       <select bind:value={bindSortKey}>
         <option value="name">{tr("เรียง: ชื่อโปรแกรม (A–Z)", "Order: Application (A–Z)")}</option>
@@ -566,10 +630,53 @@
       >
         {bindSortDir === "desc" ? "▼" : "▲"}
       </button>
+      <button class="sm {staleBoundPolicies.length > 0 ? 'danger' : ''}" onclick={openCleanStaleFlow}>
+        🧹 {staleBoundPolicies.length > 0
+          ? tr(`ล้างแอปที่ถูกลบ (${staleBoundPolicies.length})`, `Clean Missing (${staleBoundPolicies.length})`)
+          : tr("เช็คแอปที่ถูกลบ", "Check Missing")}
+      </button>
       <span class="muted mono" style="margin-left:auto; font-size:11px;">
         {visibleBindings.length} / {boundPolicies.length}
       </span>
     </div>
+
+    {#if showCleanConfirm}
+      {@const visibleStaleCount = visibleBindings.filter((p) => stalePolicyReasons.has(p.id)).length}
+      <div
+        class="card row"
+        style="justify-content:space-between; flex-wrap:wrap; gap:8px; background:rgba(244, 63, 94, 0.12); border-color:rgba(244, 63, 94, 0.45);"
+      >
+        <strong style="color:var(--rose); font-size:12px;">
+          ⚠ {tr(
+            `พบการผูกสายเน็ตของแอปที่ไม่มีอยู่ในเครื่องแล้ว ${staleBoundPolicies.length} รายการ`,
+            `Found ${staleBoundPolicies.length} interface bindings for missing/uninstalled apps`
+          )}
+        </strong>
+        <div class="row" style="gap:6px;">
+          <button
+            class="sm danger"
+            disabled={cleaningStale || staleBoundPolicies.length === 0}
+            onclick={confirmCleanStaleBindings}
+          >
+            🗑 {cleaningStale
+              ? tr("กำลังลบ...", "Cleaning...")
+              : tr(
+                  `ยืนยันลบ (${visibleStaleCount > 0 ? visibleStaleCount : staleBoundPolicies.length} รายการ)`,
+                  `Confirm Delete (${visibleStaleCount > 0 ? visibleStaleCount : staleBoundPolicies.length})`
+                )}
+          </button>
+          <button
+            class="sm"
+            onclick={() => {
+              showCleanConfirm = false;
+              if (bindModeFilter === "missing") bindModeFilter = "all";
+            }}
+          >
+            {tr("ยกเลิก", "Cancel")}
+          </button>
+        </div>
+      </div>
+    {/if}
 
     <!-- Full-Height Scrollable Bound Apps Table -->
     <div class="table-card">
@@ -600,9 +707,17 @@
           </thead>
           <tbody>
             {#each visibleBindings as p (p.id)}
+              {@const staleReason = stalePolicyReasons.get(p.id)}
               <tr>
                 <td>
-                  <div style="font-weight:600;">{p.name}</div>
+                  <div class="row" style="gap:6px; flex-wrap:wrap;">
+                    <span style="font-weight:600;">{p.name}</span>
+                    {#if staleReason}
+                      <span class="badge rose" style="font-size:9.5px;">
+                        ⚠ {staleReasonLabel(staleReason)}
+                      </span>
+                    {/if}
+                  </div>
                   <div class="muted mono" style="font-size:10.5px;">
                     {selectorText(p.app_selector)}
                   </div>
