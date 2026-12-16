@@ -813,9 +813,9 @@
     await refresh();
   }
 
-  async function toggleLanSafe(field: "allow_loopback" | "allow_lan_discovery") {
+  async function toggleLanSafe(field: "allow_loopback" | "allow_lan_discovery" | "bypass_lan_shaping") {
     if (!settings) return;
-    const updated = { ...settings, [field]: !settings[field] };
+    const updated = { ...settings, [field]: !(settings[field] ?? true) };
     await api.updateSettings(updated);
     settings = updated;
   }
@@ -876,6 +876,14 @@
                 onchange={() => toggleLanSafe("allow_lan_discovery")}
               />
               {tr("อนุญาต LAN / ปริ้นเตอร์ / SMB / mDNS", "Allow LAN / Printer / SMB / mDNS")}
+            </label>
+            <label class="row" style="cursor:pointer;">
+              <input
+                type="checkbox"
+                checked={settings.bypass_lan_shaping ?? true}
+                onchange={() => toggleLanSafe("bypass_lan_shaping")}
+              />
+              ⚡ {tr("เว้นจำกัดสปีดวง LAN (Kernel Fast-Path)", "LAN Speed Bypass (Kernel Fast-Path)")}
             </label>
           {/if}
         </div>

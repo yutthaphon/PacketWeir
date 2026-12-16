@@ -332,6 +332,7 @@ export interface EngineSettings {
   alert_on_binary_tamper: boolean;
   allow_loopback: boolean;
   allow_lan_discovery: boolean;
+  bypass_lan_shaping: boolean;
   anti_doh_bypass: boolean;
   global_dns: AppDnsPolicy;
   global_max_upload_bps: number | null;
@@ -348,6 +349,42 @@ export interface EngineSettings {
   failover_max_latency_ms: number;
   failover_max_loss_pct: number;
   language: string;
+  auto_check_updates?: boolean;
+  skipped_update_version?: string | null;
+}
+
+export interface AppAboutInfo {
+  product_name: string;
+  version: string;
+  author: string;
+  copyright: string;
+  license: string;
+  license_text: string;
+  repository_url: string;
+  website_url: string;
+  releases_url: string;
+  issues_url: string;
+  author_url: string;
+  rust_edition: string;
+  tauri_version: string;
+  arch: string;
+}
+
+export interface UpdateCheckResult {
+  current_version: string;
+  latest_version: string | null;
+  release_name: string | null;
+  update_available: boolean;
+  release_url: string;
+  download_url: string | null;
+  asset_name: string | null;
+  asset_size_bytes: number | null;
+  portable_download_url: string | null;
+  portable_asset_name: string | null;
+  release_notes: string | null;
+  published_at: string | null;
+  checked_at_unix: number;
+  error: string | null;
 }
 
 export interface EngineStatus {
@@ -357,6 +394,7 @@ export interface EngineStatus {
   wfp_active: boolean;
   windivert_active: boolean;
   windivert_available: boolean;
+  lan_bypass_active?: boolean;
   dns_proxy_active: boolean;
   dns_proxy_addr: string | null;
   geoip_loaded: boolean;

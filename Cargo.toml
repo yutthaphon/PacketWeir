@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.5"
+version = "0.2.6"
 edition = "2021"
 license = "GPL-3.0-only"
 authors = ["PacketWeir Contributors"]
@@ -43,6 +43,12 @@ packetweir-proto = { path = "crates/packetweir-proto" }
 packetweir-sys = { path = "crates/packetweir-sys" }
 packetweir-core = { path = "crates/packetweir-core" }
 packetweir-service = { path = "crates/packetweir-service" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 opt-level = 3

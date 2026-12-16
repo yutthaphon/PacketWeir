@@ -8,11 +8,11 @@
   <strong>🇬🇧 English</strong> &nbsp;·&nbsp;
   <a href="README.th.md">🇹🇭 ภาษาไทย (Thai README)</a> &nbsp;·&nbsp;
   <a href="https://yutthaphon.github.io/PacketWeir/">🌐 Official Website (GitHub Pages)</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ Download v0.2.5</a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest">⬇ Download v0.2.6</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.5-22d3ee?style=flat-square" alt="Release v0.2.5" /></a>
+  <a href="https://github.com/yutthaphon/PacketWeir/releases/latest"><img src="https://img.shields.io/badge/release-v0.2.6-22d3ee?style=flat-square" alt="Release v0.2.6" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-10b981?style=flat-square" alt="GPL-3.0-only" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0ea5e9?style=flat-square" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20Svelte%205-f59e0b?style=flat-square" alt="Rust + Tauri v2 + Svelte 5" />
@@ -27,7 +27,7 @@ Instead of paying for multiple closed-source subscriptions or chaining separate 
 
 ---
 
-## Screenshots (v0.2.5)
+## Screenshots (v0.2.6)
 
 <table>
   <tr>
@@ -77,6 +77,8 @@ Instead of paying for multiple closed-source subscriptions or chaining separate 
 - **Smooth Upload & Download Caps**: Dedicated non-blocking `pw-pacer` Token Bucket thread for outbound shaping plus **RFC 7323 TCP Window Scale-aware `rwnd` clamping** for smooth download throttling without causing packet-drop storms.
 - **5-Band Traffic Priority + DSCP Marking**: `Realtime` (`EF 46`), `High` (`CS4 32`), `Normal` (`CS0`), `Low` (`AF11`), and `Background` (`CS1`) with 1-click **Gaming Mode** to curb background bufferbloat.
 - **Daily & Monthly Data Quotas**: Per-app data budgets with automatic `Alert`, `Throttle`, or `Block` enforcement on exceed.
+- **Local LAN / NAS / SMB Kernel Fast-Path Shaping Bypass**: Exempts RFC1918 private LAN, link-local, multicast, and IPv6 ULA traffic at the WinDivert kernel filter layer so Gigabit/10GbE NAS & SMB transfers run at full line rate while WAN limits remain enforced.
+- **Dedicated About Page & Automatic GitHub Update Notifier**: Runs safe background release checks against `yutthaphon/PacketWeir` in the unprivileged UI process, notifies with a dismissible update banner + sidebar/topbar badges, shows release notes & GPL-3.0 license, and links directly to Setup `.exe` & Portable `.zip` downloads.
 
 ### 3. Multi-Interface (Multi-WAN) Routing & Smart Failover
 - **Per-App NIC Pinning**: Route specific apps over Ethernet, Wi-Fi, 5G USB Hotspot, or VPN tunnels using `IP_UNICAST_IF` / `IPV6_UNICAST_IF` transparent relay + Kernel WFP `IP_LOCAL_INTERFACE` binding.
@@ -163,19 +165,19 @@ PacketWeir is engineered so a crash or misconfiguration can **never permanently 
 
 ## Download & Installation
 
-### Recommended: Single-File Windows Setup Wizard (`v0.2.5`)
-Download from [**GitHub Releases (v0.2.5)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
+### Recommended: Single-File Windows Setup Wizard (`v0.2.6`)
+Download from [**GitHub Releases (v0.2.6)**](https://github.com/yutthaphon/PacketWeir/releases/latest):
 
 | Artifact | Size | Description |
 |---|---:|---|
-| [**`PacketWeir-Setup-v0.2.5-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-Setup-v0.2.5-x64.exe) | `23.73 MB` | Native Win32 Setup Wizard & Uninstaller (installs UI, `SYSTEM` Service, signed WinDivert, offline GeoIP/ASN `.mmdb`, shortcuts & auto-start option) |
-| [**`PacketWeir-v0.2.5-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-v0.2.5-win64.zip) | `23.00 MB` | Portable ZIP bundle with PowerShell install/uninstall scripts & `SHA256SUMS.txt` |
-| [`PacketWeir-Setup-v0.2.5-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.5/PacketWeir-Setup-v0.2.5-x64.exe.sha256) | — | SHA-256 checksum (`40d87cc17c420d5a9a93a44737d7cda17dfa3b7f39a9c0c3eb100d925cd11880`) |
+| [**`PacketWeir-Setup-v0.2.6-x64.exe`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.6/PacketWeir-Setup-v0.2.6-x64.exe) | `23.79 MB` | Native Win32 Setup Wizard & Uninstaller (installs UI, `SYSTEM` Service, signed WinDivert, offline GeoIP/ASN `.mmdb`, shortcuts & auto-start option) |
+| [**`PacketWeir-v0.2.6-win64.zip`**](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.6/PacketWeir-v0.2.6-win64.zip) | `23.05 MB` | Portable ZIP bundle with PowerShell install/uninstall scripts & `SHA256SUMS.txt` |
+| [`PacketWeir-Setup-v0.2.6-x64.exe.sha256`](https://github.com/yutthaphon/PacketWeir/releases/download/v0.2.6/PacketWeir-Setup-v0.2.6-x64.exe.sha256) | — | SHA-256 checksum (`b48fc798dc013e977da85ba83ccfc1bd0b75681c07be96c5c9911a7cb17ec760`) |
 
 #### Silent Unattended Install / Uninstall & Emergency CLI
 ```powershell
 # Silent install / upgrade (Administrator)
-.\PacketWeir-Setup-v0.2.5-x64.exe /S
+.\PacketWeir-Setup-v0.2.6-x64.exe /S
 
 # Silent uninstall (Administrator)
 "C:\Program Files\PacketWeir\uninstall.exe" /S
@@ -203,7 +205,7 @@ pnpm --dir ui install --frozen-lockfile
 pnpm --dir ui check
 pnpm --dir ui build
 
-# 3. Run all 34 Rust unit & integration tests and compile release binaries
+# 3. Run all 42 Rust unit & integration tests and compile release binaries
 cargo test --workspace
 cargo build --workspace --release
 

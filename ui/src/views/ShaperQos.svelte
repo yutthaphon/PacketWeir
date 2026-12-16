@@ -258,6 +258,25 @@
     await refresh();
   }
 
+  async function toggleLanBypass() {
+    if (!settings) return;
+    const next: EngineSettings = {
+      ...settings,
+      bypass_lan_shaping: !(settings.bypass_lan_shaping ?? true),
+    };
+    await api.updateSettings(next);
+    settings = next;
+    msg = next.bypass_lan_shaping
+      ? tr(
+          "เปิดยกเว้นวง LAN / NAS / SMB แล้ว — โอนไฟล์ในวงแลนวิ่งเต็มสปีดผ่าน Kernel Fast-Path",
+          "Enabled Local LAN / NAS / SMB exemption — LAN transfers run at full wire speed via Kernel Fast-Path"
+        )
+      : tr(
+          "ปิดการยกเว้นวง LAN แล้ว — ทราฟฟิก LAN จะถูกจำกัดความเร็วตามนโยบายด้วย",
+          "Disabled Local LAN exemption — LAN traffic will also be subject to speed caps & QoS"
+        );
+  }
+
   async function savePolicy() {
     if (!exePath.trim() && !editingPolicy) return;
     const d = parseInt(downKb, 10);
@@ -402,28 +421,45 @@
 
   {#if activeSubTab === "policies"}
     <!-- Global Speed Limit Bar -->
-    <div class="card row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
-      <div class="row" style="gap:8px; flex-wrap:wrap;">
-        <strong>{tr("จำกัดความเร็วทั้งเครื่อง (Global Cap):", "Global Speed Limit:")}</strong>
-        <input
-          type="number"
-          placeholder={tr("ดาวน์โหลด KB/s (ว่าง=ไม่จำกัด)", "Download KB/s (blank=unlimited)")}
-          bind:value={globalDownKb}
-          style="width:190px;"
-        />
-        <input
-          type="number"
-          placeholder={tr("อัปโหลด KB/s (ว่าง=ไม่จำกัด)", "Upload KB/s (blank=unlimited)")}
-          bind:value={globalUpKb}
-          style="width:190px;"
-        />
-        <button class="sm primary" onclick={saveGlobalLimits}>{tr("บันทึก Global", "Save Global")}</button>
+    <div class="card col" style="gap:8px;">
+      <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div class="row" style="gap:8px; flex-wrap:wrap;">
+          <strong>{tr("จำกัดความเร็วทั้งเครื่อง (Global Cap):", "Global Speed Limit:")}</strong>
+          <input
+            type="number"
+            placeholder={tr("ดาวน์โหลด KB/s (ว่าง=ไม่จำกัด)", "Download KB/s (blank=unlimited)")}
+            bind:value={globalDownKb}
+            style="width:190px;"
+          />
+          <input
+            type="number"
+            placeholder={tr("อัปโหลด KB/s (ว่าง=ไม่จำกัด)", "Upload KB/s (blank=unlimited)")}
+            bind:value={globalUpKb}
+            style="width:190px;"
+          />
+          <button class="sm primary" onclick={saveGlobalLimits}>{tr("บันทึก Global", "Save Global")}</button>
+        </div>
+        <span class="muted" style="font-size:11.5px;">
+          {settings?.gaming_mode
+            ? tr("Gaming QoS เปิดอยู่ — บีบงานเบื้องหลังลด Bufferbloat", "Gaming QoS ON — curbing background traffic to reduce bufferbloat")
+            : tr("เปิดโหมดเกมด้านบนเพื่อลดอาการปิงพุ่งเวลาโหลดไฟล์", "Enable Gaming QoS above to prevent ping spikes during downloads")}
+        </span>
       </div>
-      <span class="muted" style="font-size:11.5px;">
-        {settings?.gaming_mode
-          ? tr("Gaming QoS เปิดอยู่ — บีบงานเบื้องหลังลด Bufferbloat", "Gaming QoS ON — curbing background traffic to reduce bufferbloat")
-          : tr("เปิดโหมดเกมด้านบนเพื่อลดอาการปิงพุ่งเวลาโหลดไฟล์", "Enable Gaming QoS above to prevent ping spikes during downloads")}
-      </span>
+      {#if settings}
+        <label class="row" style="cursor:pointer; font-size:12px; border-top:1px solid var(--border); padding-top:6px;">
+          <input
+            type="checkbox"
+            checked={settings.bypass_lan_shaping ?? true}
+            onchange={toggleLanBypass}
+          />
+          <span>
+            <strong>⚡ {tr("ยกเว้นวง LAN / NAS / SMB", "Exempt Local LAN / NAS / SMB")}</strong>
+            <span class="muted" style="font-size:11px;">
+              {tr(" (วิ่งเต็มสปีดสายแลนผ่าน Kernel Fast-Path ไม่บีบความเร็วและไม่หักโควตา)", " (full wire speed via Kernel Fast-Path — bypasses caps, QoS & quotas)")}
+            </span>
+          </span>
+        </label>
+      {/if}
     </div>
 
     <!-- Search + Priority / Feature Filter + Order Filter -->

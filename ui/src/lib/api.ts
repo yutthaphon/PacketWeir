@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
+  AppAboutInfo,
   BlockedEvent,
   CleanStaleRequest,
   CleanStaleResult,
@@ -24,6 +25,7 @@ import type {
   SystemConfigBackup,
   TelemetrySnapshot,
   TrafficPolicy,
+  UpdateCheckResult,
   WhitelistEntry,
 } from "./types";
 
@@ -104,6 +106,10 @@ export const api = {
   closePromptWindow: () => invoke<void>("close_prompt_window"),
   toggleMiniWidget: () => invoke<void>("toggle_mini_widget"),
   reportWindowReady: (label: string) => invoke<void>("report_window_ready", { label }),
+  getAppAboutInfo: () => invoke<AppAboutInfo>("get_app_about_info"),
+  getUpdateStatus: () => invoke<UpdateCheckResult | null>("get_update_status"),
+  checkForUpdates: () => invoke<UpdateCheckResult>("check_for_updates"),
+  openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
 
   onTelemetry: (cb: (snap: TelemetrySnapshot) => void): Promise<UnlistenFn> =>
     listen<TelemetrySnapshot>("telemetry-snapshot", (e) => cb(e.payload)),
@@ -111,4 +117,6 @@ export const api = {
     listen<void>("prompts-changed", () => cb()),
   onLangChanged: (cb: (lang: string) => void): Promise<UnlistenFn> =>
     listen<string>("lang-changed", (e) => cb(e.payload)),
+  onUpdateStatus: (cb: (status: UpdateCheckResult) => void): Promise<UnlistenFn> =>
+    listen<UpdateCheckResult>("update-status", (e) => cb(e.payload)),
 };

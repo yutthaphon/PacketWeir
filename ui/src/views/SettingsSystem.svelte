@@ -28,9 +28,11 @@
   let {
     snapshot,
     onOpenWizard,
+    onSettingsSaved,
   }: {
     snapshot: TelemetrySnapshot | null;
     onOpenWizard?: () => void;
+    onSettingsSaved?: (st: EngineSettings) => void;
   } = $props();
 
   let activeSubTab = $state<SettingsSubTab>("general");
@@ -321,6 +323,34 @@
         </div>
 
         {#if settings}
+          <label class="row" style="cursor:pointer; margin-top:2px;">
+            <input
+              type="checkbox"
+              checked={settings.auto_check_updates ?? true}
+              onchange={async (e) => {
+                if (!settings) return;
+                const next: EngineSettings = {
+                  ...settings,
+                  auto_check_updates: e.currentTarget.checked,
+                };
+                settings = next;
+                await api.updateSettings(next);
+                onSettingsSaved?.(next);
+                msg = tr(
+                  next.auto_check_updates
+                    ? "เปิดการตรวจหาอัปเดตอัตโนมัติแล้ว"
+                    : "ปิดการตรวจหาอัปเดตอัตโนมัติแล้ว",
+                  next.auto_check_updates
+                    ? "Automatic update checks enabled"
+                    : "Automatic update checks disabled"
+                );
+              }}
+            />
+            <span>
+              <strong>{tr("ตรวจหาอัปเดตเวอร์ชันใหม่จาก GitHub อัตโนมัติเมื่อเปิดโปรแกรม", "Automatically check GitHub Releases for updates on startup")}</strong>
+            </span>
+          </label>
+
           <div class="row" style="justify-content:space-between; flex-wrap:wrap; margin-top:4px;">
             <span style="font-size:12px;">
               <strong>🔀 {tr("ค่าเริ่มต้นเมื่อสายเน็ตเสริมหลุด (Multi-Interface Fallback):", "Default Multi-Interface Fallback on NIC Drop:")}</strong>
@@ -426,7 +456,9 @@
               <span class="muted">{tr("ไดรเวอร์ WinDivert:", "WinDivert Driver:")}</span>
               <span class="badge {st.windivert_active ? 'cyan' : 'muted'}">
                 {st.windivert_active
-                  ? tr("กำลังทำงาน", "ACTIVE")
+                  ? (st.lan_bypass_active ?? true)
+                    ? tr("กำลังทำงาน (เว้นวง LAN)", "ACTIVE (LAN Bypass)")
+                    : tr("กำลังทำงาน", "ACTIVE")
                   : st.windivert_available
                     ? tr("พร้อมใช้ (ถอดพักไว้)", "READY (Unloaded)")
                     : tr("ไม่พบไฟล์ไดรเวอร์", "NOT FETCHED")}

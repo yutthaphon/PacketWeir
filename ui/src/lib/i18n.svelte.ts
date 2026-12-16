@@ -1,6 +1,6 @@
 export type Lang = "th" | "en";
 
-export const APP_VERSION = "0.2.5";
+export const APP_VERSION = "0.2.6";
 
 export const i18n = $state<{ lang: Lang }>({ lang: "th" });
 

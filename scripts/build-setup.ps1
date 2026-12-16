@@ -5,7 +5,7 @@
     dist\PacketWeir-Setup-v0.2.0-x64.exe
 #>
 param(
-    [string]$Version = '0.2.5'
+    [string]$Version = '0.2.6'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,9 +19,13 @@ $shaFile = "$outExe.sha256"
 
 Push-Location $repoRoot
 try {
-    Write-Output 'Building Svelte frontend (pnpm --dir ui build)...'
-    & pnpm --dir ui build
-    if ($LASTEXITCODE -ne 0) { throw "pnpm --dir ui build failed (exit $LASTEXITCODE)" }
+    Write-Output 'Building Svelte frontend...'
+    if (Get-Command bun -ErrorAction SilentlyContinue) {
+        & bun run --cwd ui build
+    } else {
+        & pnpm --dir ui build
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Frontend build failed (exit $LASTEXITCODE)" }
 
     Write-Output 'Running packetweir-setup unit tests...'
     & cargo test -p packetweir-setup

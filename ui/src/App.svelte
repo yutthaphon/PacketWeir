@@ -8,6 +8,7 @@
     InterfaceBinding,
     PromptScope,
     TelemetrySnapshot,
+    UpdateCheckResult,
   } from "./lib/types";
   import { api } from "./lib/api";
   import {
@@ -29,6 +30,7 @@
   import SecurityAlerts from "./views/SecurityAlerts.svelte";
   import UsageHistory from "./views/UsageHistory.svelte";
   import SettingsSystem from "./views/SettingsSystem.svelte";
+  import AboutApp from "./views/AboutApp.svelte";
 
   function detectWindowRole(): "widget" | "prompt" | "main" {
     try {
@@ -51,8 +53,12 @@
   let settings = $state<EngineSettings | null>(null);
   let showWizard = $state(false);
   let bannerMsg = $state<string | null>(null);
+  let updateStatus = $state<UpdateCheckResult | null>(null);
+  let checkingUpdate = $state(false);
+  let dismissedUpdateBanner = $state(false);
   let unlistenPrompts: UnlistenFn | null = null;
   let unlistenLang: UnlistenFn | null = null;
+  let unlistenUpdate: UnlistenFn | null = null;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   let pollInFlight = false;
   let destroyed = false;
@@ -100,7 +106,18 @@
     { id: "alerts", icon: "🚨", label: tr("แจ้งเตือน & ปลอดภัย", "Security Alerts") },
     { id: "history", icon: "📊", label: tr("ประวัติใช้งาน", "Usage History") },
     { id: "settings", icon: "⚙", label: tr("ตั้งค่าระบบ", "System Settings") },
+    { id: "about", icon: "ℹ", label: tr("เกี่ยวกับ & อัปเดต", "About & Updates") },
   ]);
+
+  let hasUpdate = $derived(
+    Boolean(updateStatus?.update_available && updateStatus.latest_version)
+  );
+  let showUpdateBanner = $derived(
+    hasUpdate &&
+      !dismissedUpdateBanner &&
+      activeTab !== "about" &&
+      updateStatus?.latest_version !== (settings?.skipped_update_version ?? null)
+  );
 
   onMount(async () => {
     api.reportWindowReady(windowRole).catch(() => {});
@@ -115,6 +132,14 @@
       setLang(st.language);
       if (windowRole === "main" && !st.onboarding_completed) {
         showWizard = true;
+      }
+      if (windowRole === "main") {
+        api
+          .getUpdateStatus()
+          .then((res) => {
+            if (res) updateStatus = res;
+          })
+          .catch(() => {});
       }
     } catch {
       // ignore if launched outside Tauri runtime
@@ -134,6 +159,15 @@
       });
     } catch {
       // ignore outside Tauri
+    }
+    if (windowRole === "main") {
+      try {
+        unlistenUpdate = await api.onUpdateStatus((res) => {
+          updateStatus = res;
+        });
+      } catch {
+        // ignore outside Tauri
+      }
     }
   });
 
@@ -159,12 +193,64 @@
     }
   }
 
+  async function handleCheckUpdates() {
+    checkingUpdate = true;
+    try {
+      const res = await api.checkForUpdates();
+      updateStatus = res;
+      dismissedUpdateBanner = false;
+    } catch (e) {
+      updateStatus = {
+        current_version: APP_VERSION,
+        latest_version: null,
+        release_name: null,
+        update_available: false,
+        release_url: "https://github.com/yutthaphon/PacketWeir/releases",
+        download_url: null,
+        asset_name: null,
+        asset_size_bytes: null,
+        portable_download_url: null,
+        portable_asset_name: null,
+        release_notes: null,
+        published_at: null,
+        checked_at_unix: Math.floor(Date.now() / 1000),
+        error: String(e),
+      };
+    } finally {
+      checkingUpdate = false;
+    }
+  }
+
+  async function handleToggleAutoCheckUpdates(enabled: boolean) {
+    if (!settings) return;
+    const updated: EngineSettings = { ...settings, auto_check_updates: enabled };
+    settings = updated;
+    try {
+      await api.updateSettings(updated);
+    } catch {
+      // ignore transient errors
+    }
+  }
+
+  async function handleSkipUpdateVersion(ver: string) {
+    dismissedUpdateBanner = true;
+    if (!settings) return;
+    const updated: EngineSettings = { ...settings, skipped_update_version: ver };
+    settings = updated;
+    try {
+      await api.updateSettings(updated);
+    } catch {
+      // ignore transient errors
+    }
+  }
+
   onDestroy(() => {
     destroyed = true;
     document.removeEventListener("visibilitychange", handleVisibilityChange);
     if (pollTimer) clearTimeout(pollTimer);
     if (unlistenPrompts) unlistenPrompts();
     if (unlistenLang) unlistenLang();
+    if (unlistenUpdate) unlistenUpdate();
   });
 
   async function handlePromptAnswer(
@@ -209,9 +295,24 @@
     <header class="topbar row">
       <div class="row" style="gap:8px;">
         <span class="brand">◈ PacketWeir</span>
-        <span class="badge muted mono" style="font-size:10px;" title={`PacketWeir v${APP_VERSION}`}>
+        <button
+          class="sm mono"
+          style="padding:1px 7px; font-size:10px; border-radius:999px;"
+          title={tr("เกี่ยวกับโปรแกรมและตรวจหาอัปเดต", "About PacketWeir & Software Updates")}
+          onclick={() => (activeTab = "about")}
+        >
           v{APP_VERSION}
-        </span>
+        </button>
+        {#if hasUpdate && updateStatus?.latest_version}
+          <button
+            class="sm success mono"
+            style="padding:1px 7px; font-size:10px; border-radius:999px;"
+            title={tr(`มีเวอร์ชันใหม่ v${updateStatus.latest_version} พร้อมใช้งาน`, `New version v${updateStatus.latest_version} available`)}
+            onclick={() => (activeTab = "about")}
+          >
+            ⬇ v{updateStatus.latest_version}
+          </button>
+        {/if}
         {#if snapshot}
           <span class="badge {snapshot.status.engine_mode === 'paused' ? 'rose' : snapshot.status.engine_mode === 'game_safe_wfp_only' ? 'green' : 'cyan'}">
             {engineModeLabel(snapshot.status.engine_mode)}
@@ -270,6 +371,26 @@
       </div>
     </header>
 
+    {#if showUpdateBanner && updateStatus?.latest_version}
+      <div class="badge green" style="border-radius:0; padding:6px 12px; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <span>
+          ⬇ <strong>{tr(`พบเวอร์ชันใหม่ PacketWeir v${updateStatus.latest_version} พร้อมใช้งาน`, `New PacketWeir v${updateStatus.latest_version} is available`)}</strong>
+          <span class="muted" style="margin-left:6px;">
+            ({tr(`เวอร์ชันปัจจุบัน v${updateStatus.current_version}`, `Current: v${updateStatus.current_version}`)})
+          </span>
+        </span>
+        <div class="row" style="gap:6px;">
+          <button class="sm primary" onclick={() => (activeTab = "about")}>
+            {tr("ดูรายละเอียด & ดาวน์โหลด", "View & Download")}
+          </button>
+          <button class="sm" onclick={() => handleSkipUpdateVersion(updateStatus!.latest_version!)}>
+            {tr("ข้ามเวอร์ชันนี้", "Skip")}
+          </button>
+          <button class="sm" onclick={() => (dismissedUpdateBanner = true)}>✕</button>
+        </div>
+      </div>
+    {/if}
+
     {#if bannerMsg}
       <div class="badge green" style="border-radius:0; padding:6px 12px; justify-content:space-between;">
         <span>✓ {bannerMsg}</span>
@@ -290,6 +411,10 @@
             {#if item.id === "alerts" && (snapshot?.unread_alert_count ?? 0) > 0}
               <span class="badge rose" style="font-size:10px; padding:0 5px;">
                 {snapshot?.unread_alert_count}
+              </span>
+            {:else if item.id === "about" && hasUpdate}
+              <span class="badge green mono" style="font-size:9.5px; padding:0 5px;">
+                NEW
               </span>
             {/if}
           </button>
@@ -313,7 +438,19 @@
         {:else if activeTab === "history"}
           <UsageHistory />
         {:else if activeTab === "settings"}
-          <SettingsSystem {snapshot} onOpenWizard={() => (showWizard = true)} />
+          <SettingsSystem
+            {snapshot}
+            onOpenWizard={() => (showWizard = true)}
+            onSettingsSaved={(st) => (settings = st)}
+          />
+        {:else if activeTab === "about"}
+          <AboutApp
+            {settings}
+            {updateStatus}
+            {checkingUpdate}
+            onCheckUpdates={handleCheckUpdates}
+            onToggleAutoCheck={handleToggleAutoCheckUpdates}
+          />
         {/if}
       </main>
     </div>

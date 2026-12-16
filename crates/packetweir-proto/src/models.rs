@@ -788,6 +788,8 @@ pub struct EngineSettings {
     pub alert_on_binary_tamper: bool,
     pub allow_loopback: bool,
     pub allow_lan_discovery: bool,
+    #[serde(default = "default_true")]
+    pub bypass_lan_shaping: bool,
     pub anti_doh_bypass: bool,
     pub global_dns: AppDnsPolicy,
     pub global_max_upload_bps: Option<u64>,
@@ -815,6 +817,10 @@ pub struct EngineSettings {
     pub failover_max_loss_pct: f32,
     #[serde(default = "default_language")]
     pub language: String,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
+    #[serde(default)]
+    pub skipped_update_version: Option<String>,
 }
 
 impl Default for EngineSettings {
@@ -829,6 +835,7 @@ impl Default for EngineSettings {
             alert_on_binary_tamper: true,
             allow_loopback: true,
             allow_lan_discovery: true,
+            bypass_lan_shaping: true,
             anti_doh_bypass: true,
             global_dns: AppDnsPolicy::default(),
             global_max_upload_bps: None,
@@ -845,6 +852,8 @@ impl Default for EngineSettings {
             failover_max_latency_ms: 350,
             failover_max_loss_pct: 25.0,
             language: "th".to_string(),
+            auto_check_updates: true,
+            skipped_update_version: None,
         }
     }
 }
@@ -857,6 +866,8 @@ pub struct EngineStatus {
     pub wfp_active: bool,
     pub windivert_active: bool,
     pub windivert_available: bool,
+    #[serde(default = "default_true")]
+    pub lan_bypass_active: bool,
     pub dns_proxy_active: bool,
     pub dns_proxy_addr: Option<String>,
     pub geoip_loaded: bool,
@@ -1056,5 +1067,17 @@ mod tests {
         assert!(overnight.is_active_at(2, 2 * 60, 1500));
         assert!(!overnight.is_active_at(2, 12 * 60, 1500));
         assert!(!overnight.is_active_at(2, 23 * 60, 2500)); // expired
+    }
+
+    #[test]
+    fn legacy_settings_json_defaults_bypass_lan_shaping_to_true() {
+        let mut val = serde_json::to_value(EngineSettings::default()).unwrap();
+        val.as_object_mut().unwrap().remove("bypass_lan_shaping");
+        val.as_object_mut().unwrap().remove("auto_check_updates");
+        val.as_object_mut().unwrap().remove("skipped_update_version");
+        let parsed: EngineSettings = serde_json::from_value(val).unwrap();
+        assert!(parsed.bypass_lan_shaping);
+        assert!(parsed.auto_check_updates);
+        assert!(parsed.skipped_update_version.is_none());
     }
 }

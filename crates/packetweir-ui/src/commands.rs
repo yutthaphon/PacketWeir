@@ -1,4 +1,4 @@
-use crate::UiState;
+use crate::{updater, UiState};
 use packetweir_proto::{
     BlockedEvent, CleanStaleRequest, CleanStaleResult, DnsQueryLogEntry, EngineMode,
     EngineSettings, FilterListSubscription, FirewallRule, HistoryQuery, HistoryRange,
@@ -514,6 +514,32 @@ pub fn toggle_mini_widget_window(app: &AppHandle) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_app_about_info() -> updater::AppAboutInfo {
+    updater::build_about_info()
+}
+
+#[tauri::command]
+pub fn get_update_status(state: State<'_, UiState>) -> Option<updater::UpdateCheckResult> {
+    state.update_cache.lock().clone()
+}
+
+#[tauri::command]
+pub async fn check_for_updates(
+    app: AppHandle,
+    state: State<'_, UiState>,
+) -> Result<updater::UpdateCheckResult, String> {
+    let res = updater::fetch_latest_github_release().await;
+    *state.update_cache.lock() = Some(res.clone());
+    let _ = app.emit("update-status", &res);
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), String> {
+    updater::open_allowed_external_url(&url)
 }
 
 pub fn ensure_prompt_popup_window(app: &AppHandle) -> anyhow::Result<()> {

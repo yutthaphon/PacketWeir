@@ -17,6 +17,8 @@ packetweir-core.workspace = true
 packetweir-proto.workspace = true
 packetweir-service.workspace = true
 packetweir-sys.workspace = true
+parking_lot.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = ["tray-icon", "custom-protocol"] }

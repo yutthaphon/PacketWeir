@@ -26,7 +26,7 @@ use packetweir_proto::{
     TrafficPriority, WhitelistEntry,
 };
 use packetweir_sys::{
-    build_selective_divert_filter, current_privilege_level, current_process_ram_kb,
+    build_selective_divert_filter_with_lan, current_privilege_level, current_process_ram_kb,
     panic_cleanup_wfp, stop_windivert_driver_service, StaleTargetScanner, SystemInspector,
     WfpFirewall, WinDivertHandle, WinDivertRuntime, WINDIVERT_LAYER_NETWORK,
 };
@@ -417,12 +417,15 @@ impl PacketWeirEngine {
             let needs_ask_hold = settings.ask_mode_unknown_apps
                 || rules.iter().any(|r| r.enabled && r.action == RuleAction::Ask)
                 || has_geo_or_child_rules;
-            let desired_filter = build_selective_divert_filter(
+            let exclude_lan_in_kernel = settings.bypass_lan_shaping
+                && !(!settings.allow_lan_discovery && settings.ask_mode_unknown_apps);
+            let desired_filter = build_selective_divert_filter_with_lan(
                 false,
                 needs_outbound_shaping,
                 needs_inbound_udp_shaping,
                 true,
                 needs_ask_hold,
+                exclude_lan_in_kernel,
             );
 
             // Reopen WinDivert only when the desired kernel filter expression actually changes
@@ -1051,6 +1054,7 @@ impl PacketWeirEngine {
             wfp_active: self.wfp.lock().is_some(),
             windivert_active: self.windivert_active.load(Ordering::Relaxed),
             windivert_available: WinDivertRuntime::discover_dll_path().is_some(),
+            lan_bypass_active: settings.bypass_lan_shaping,
             dns_proxy_active: self.dns_proxy_addr.read().is_some(),
             dns_proxy_addr: self.dns_proxy_addr.read().map(|a| a.to_string()),
             geoip_loaded: self.geoip.country_loaded(),
@@ -2204,8 +2208,10 @@ impl PacketWeirEngine {
             }
         }
 
-        // Stage 9: Traffic Policy (Quota / Multi-NIC Strict Kill-Switch)
+        // Stage 9: Traffic Policy (Quota / Multi-NIC Strict Kill-Switch / LAN Fast-Path)
         let st9 = if th { "9. นโยบายสปีด & ช่องทางเน็ต" } else { "9. Traffic Policy & NIC" };
+        let is_lan_bypassed =
+            settings.bypass_lan_shaping && resolved_ip.map(is_lan_exempt_ip).unwrap_or(false);
         let synthetic_app = AppIdentity {
             app_id: 0,
             exe_path: req.exe_path.clone(),
@@ -2233,7 +2239,16 @@ impl PacketWeirEngine {
             } else {
                 format!("Matched Policy '{}' (Priority: {:?})", pol.name, pol.priority)
             }];
-            if let Some(ref q) = pol.quota {
+            if is_lan_bypassed {
+                details.push(
+                    if th {
+                        "ปลายทางเป็นวง LAN ภายใน — ยกเว้นการจำกัดความเร็ว / QoS / โควตาข้อมูล (วิ่งผ่าน Kernel Fast-Path เต็มสปีด)"
+                    } else {
+                        "Target is Local LAN — exempted from Speed Caps, QoS & Data Quotas (full-speed Kernel Fast-Path)"
+                    }
+                    .into(),
+                );
+            } else if let Some(ref q) = pol.quota {
                 if q.exceeded && matches!(q.on_exceed, QuotaExceedAction::Block) {
                     pol_blocked = true;
                     details.push(
@@ -2278,6 +2293,17 @@ impl PacketWeirEngine {
             if pol_blocked {
                 final_verdict.get_or_insert(("block".into(), detail_str));
             }
+        } else if is_lan_bypassed {
+            steps.push(SimulationStep {
+                stage: st9.into(),
+                status: "allow".into(),
+                detail: if th {
+                    "ปลายทางเป็นวง LAN ภายใน — ยกเว้นการจำกัดความเร็ว / QoS / โควตาข้อมูล (วิ่งผ่าน Kernel Fast-Path เต็มสปีด)"
+                } else {
+                    "Target is Local LAN — exempted from Speed Caps, QoS & Data Quotas (full-speed Kernel Fast-Path)."
+                }
+                .into(),
+            });
         } else {
             steps.push(SimulationStep {
                 stage: st9.into(),
@@ -2383,7 +2409,7 @@ fn is_non_routable_or_link_local(ip: IpAddr) -> bool {
         return true;
     }
     match ip {
-        IpAddr::V4(v4) => v4.is_link_local() || v4.is_broadcast(),
+        IpAddr::V4(v4) => v4.is_link_local() || v4.is_broadcast() || v4.octets()[0] >= 240,
         IpAddr::V6(v6) => (v6.segments()[0] & 0xffc0) == 0xfe80,
     }
 }
@@ -2393,6 +2419,13 @@ fn is_private_lan_ip(ip: IpAddr) -> bool {
         IpAddr::V4(v4) => v4.is_private(),
         IpAddr::V6(v6) => (v6.segments()[0] & 0xfe00) == 0xfc00,
     }
+}
+
+/// Returns `true` for any Local LAN, Link-Local, Unique Local IPv6 (ULA), Loopback,
+/// Multicast, Broadcast, or non-routable IP address exempted by `bypass_lan_shaping`.
+/// Mirrors `OUTBOUND_NON_LAN_FILTER` / `INBOUND_NON_LAN_FILTER` 1-to-1.
+pub fn is_lan_exempt_ip(ip: IpAddr) -> bool {
+    is_non_routable_or_link_local(ip) || is_private_lan_ip(ip)
 }
 
 fn is_excluded_from_ask_hold(app: &AppIdentity) -> bool {
@@ -2626,16 +2659,37 @@ fn spawn_windivert_worker(ctx: WinDivertWorkerCtx) -> Option<std::thread::JoinHa
 
                 let proto_num = proto.ip_proto_num();
                 let now_inst = Instant::now();
-                let settings_snap = ctx.settings.read().clone();
-                let rules_snap = ctx.rules.read().clone();
-                let ask_active = settings_snap.ask_mode_unknown_apps
-                    || rules_snap.iter().any(|r| r.enabled && r.action == RuleAction::Ask);
-                let has_geo_or_child_rules = rules_snap
-                    .iter()
-                    .any(|r| r.enabled && (!r.remote_countries.is_empty() || r.match_child_processes));
+                let (
+                    bypass_lan_shaping,
+                    detect_port_scans,
+                    auto_block_port_scanners,
+                    ask_mode_unknown_apps,
+                    allow_lan_discovery,
+                    active_profile,
+                ) = {
+                    let s = ctx.settings.read();
+                    (
+                        s.bypass_lan_shaping,
+                        s.detect_port_scans,
+                        s.auto_block_port_scanners,
+                        s.ask_mode_unknown_apps,
+                        s.allow_lan_discovery,
+                        s.active_profile,
+                    )
+                };
+                let (ask_rule_active, has_geo_or_child_rules) = {
+                    let r_guard = ctx.rules.read();
+                    (
+                        r_guard.iter().any(|r| r.enabled && r.action == RuleAction::Ask),
+                        r_guard.iter().any(|r| {
+                            r.enabled && (!r.remote_countries.is_empty() || r.match_child_processes)
+                        }),
+                    )
+                };
+                let ask_active = ask_mode_unknown_apps || ask_rule_active;
 
                 // Inbound Port-Scan / Connection Flood detection at packet layer
-                if !outbound && settings_snap.detect_port_scans && local_port > 0 {
+                if !outbound && detect_port_scans && local_port > 0 {
                     if let Some(rip) = remote_ip {
                         if !is_non_routable_or_link_local(rip)
                             && (is_tcp_syn || proto == FlowProtocol::Udp)
@@ -2645,7 +2699,7 @@ fn spawn_windivert_worker(ctx: WinDivertWorkerCtx) -> Option<std::thread::JoinHa
                                 ctx.alerts.observe_inbound_activity(rip, local_port, now_unix)
                             {
                                 let _ = ctx.storage.insert_alert(&scan_alert);
-                                if settings_snap.auto_block_port_scanners {
+                                if auto_block_port_scanners {
                                     let cidr = match rip {
                                         IpAddr::V4(v4) => format!("{}/32", v4),
                                         IpAddr::V6(v6) => format!("{}/128", v6),
@@ -2759,13 +2813,16 @@ fn spawn_windivert_worker(ctx: WinDivertWorkerCtx) -> Option<std::thread::JoinHa
                                             remote_ip: rip,
                                             remote_port,
                                             country_code: geo.country_code.as_deref(),
-                                            active_profile: settings_snap.active_profile,
+                                            active_profile,
                                             now_unix,
                                             weekday_zero_mon: local_now.weekday().num_days_from_monday(),
                                             minute_of_day: (local_now.hour() * 60 + local_now.minute()) as u16,
                                         };
-                                        let matched = evaluate_rules(&rules_snap, &eval_ctx);
-                                        let skip_lan = settings_snap.allow_lan_discovery
+                                        let matched = {
+                                            let r_guard = ctx.rules.read();
+                                            evaluate_rules(&r_guard, &eval_ctx)
+                                        };
+                                        let skip_lan = allow_lan_discovery
                                             && is_private_lan_ip(rip)
                                             && !matches!(matched, Some(ref rm) if rm.action == RuleAction::Ask);
                                         if !skip_lan {
@@ -2792,7 +2849,7 @@ fn spawn_windivert_worker(ctx: WinDivertWorkerCtx) -> Option<std::thread::JoinHa
                                                     );
                                                     continue; // Held in RAM (no send, no RST!)
                                                 }
-                                                None if settings_snap.ask_mode_unknown_apps
+                                                None if ask_mode_unknown_apps
                                                     && !is_excluded_from_ask_hold(&app) =>
                                                 {
                                                     hold_and_prompt(
@@ -2815,6 +2872,13 @@ fn spawn_windivert_worker(ctx: WinDivertWorkerCtx) -> Option<std::thread::JoinHa
                             }
                         }
                     }
+                }
+
+                // Defense-in-depth LAN Shaper / QoS / Quota bypass: if any Local LAN packet reaches
+                // the WinDivert worker, immediately re-inject with zero throttling or quota deduction.
+                if bypass_lan_shaping && remote_ip.map(is_lan_exempt_ip).unwrap_or(false) {
+                    let _ = ctx.runtime.send(&ctx.handle, pkt, &addr);
+                    continue;
                 }
 
                 let (decision, quota_triggered, down_limit_opt) =
@@ -3197,7 +3261,58 @@ mod tests {
             other => panic!("expected Rules, got {:?}", other),
         }
 
+        // Verify Local LAN simulation reports Kernel Fast-Path exemption
+        match eng
+            .handle_request(
+                IpcRequest::SimulateConnection {
+                    req: SimulationRequest {
+                        exe_path: r"C:\Windows\System32\cmd.exe".into(),
+                        service_name: None,
+                        parent_exe_path: None,
+                        target_host_or_ip: "192.168.2.43".into(),
+                        port: 445,
+                        protocol: FlowProtocol::Tcp,
+                        direction: FlowDirection::Outbound,
+                    },
+                },
+                false,
+            )
+            .await
+        {
+            IpcResponse::Simulation { report } => {
+                assert_eq!(report.final_verdict, "allow");
+                assert!(
+                    report.steps.iter().any(|s| s.detail.contains("Kernel Fast-Path")),
+                    "expected Stage 9 LAN bypass detail in {:?}",
+                    report.steps
+                );
+            }
+            other => panic!("expected Simulation, got {:?}", other),
+        }
+
         eng.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn lan_exempt_ip_matches_private_link_local_multicast_only() {
+        for lan in [
+            "192.168.2.43",
+            "10.0.0.5",
+            "172.20.1.1",
+            "169.254.10.20",
+            "239.255.255.250",
+            "255.255.255.255",
+            "fe80::1",
+            "fd12:3456::1",
+            "ff02::1",
+        ] {
+            let ip: IpAddr = lan.parse().unwrap();
+            assert!(is_lan_exempt_ip(ip), "expected {} to be LAN-exempt", lan);
+        }
+        for wan in ["1.1.1.1", "8.8.8.8", "172.32.0.1", "2606:4700:4700::1111"] {
+            let ip: IpAddr = wan.parse().unwrap();
+            assert!(!is_lan_exempt_ip(ip), "expected {} NOT to be LAN-exempt", wan);
+        }
     }
 }

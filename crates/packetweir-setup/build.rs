@@ -1,7 +1,7 @@
 const MANIFEST_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity
-    version="0.2.0.0"
+    version="0.2.6.0"
     processorArchitecture="*"
     name="PacketWeir.Setup"
     type="win32"
@@ -44,8 +44,8 @@ fn main() {
         res.set("ProductName", "PacketWeir");
         res.set("FileDescription", "PacketWeir Setup Wizard & Uninstaller");
         res.set("CompanyName", "PacketWeir Contributors");
-        res.set("FileVersion", "0.2.0.0");
-        res.set("ProductVersion", "0.2.0");
+        res.set("FileVersion", "0.2.6.0");
+        res.set("ProductVersion", "0.2.6");
         res.set_manifest(MANIFEST_XML);
         res.compile().expect("Failed to compile Windows resources for packetweir-setup");
     }

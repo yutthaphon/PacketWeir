@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod updater;
 
 use commands::{ensure_prompt_popup_window, toggle_mini_widget_window};
 use packetweir_core::engine::default_data_dir;
@@ -104,6 +105,7 @@ pub enum BackendTarget {
 /// over Named Pipe IPC when available, or hosts `PacketWeirEngine` in-process as an automatic fallback.
 pub struct UiState {
     target: RwLock<BackendTarget>,
+    pub update_cache: Arc<parking_lot::Mutex<Option<updater::UpdateCheckResult>>>,
 }
 
 impl UiState {
@@ -112,12 +114,14 @@ impl UiState {
             info!("Connected to PacketWeir Windows Service over {}", DEFAULT_IPC_PIPE);
             return Ok(Self {
                 target: RwLock::new(BackendTarget::RemoteServiceIpc),
+                update_cache: Arc::new(parking_lot::Mutex::new(None)),
             });
         }
         info!("Windows Service IPC not detected — booting embedded in-process PacketWeirEngine");
         let engine = PacketWeirEngine::start(default_data_dir(), false).await?;
         Ok(Self {
             target: RwLock::new(BackendTarget::EmbeddedEngine(engine)),
+            update_cache: Arc::new(parking_lot::Mutex::new(None)),
         })
     }
 
@@ -289,6 +293,10 @@ fn main() {
             commands::close_prompt_window,
             commands::report_window_ready,
             commands::toggle_mini_widget,
+            commands::get_app_about_info,
+            commands::get_update_status,
+            commands::check_for_updates,
+            commands::open_external_url,
         ])
         .setup(move |app| {
             // Listen for second-instance shortcut activations and wake the main window immediately
@@ -513,6 +521,25 @@ fn main() {
                     if prompt_changed && !emitter_handle.webview_windows().is_empty() {
                         let _ = emitter_handle.emit("prompts-changed", ());
                     }
+                }
+            });
+
+            // Automatic background GitHub Release update check (runs once in unprivileged UI process)
+            let upd_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                if QUIT_REQUESTED.load(Ordering::Relaxed) {
+                    return;
+                }
+                let st = upd_handle.state::<UiState>();
+                let auto_check = match st.dispatch(IpcRequest::GetSettings).await {
+                    Ok(IpcResponse::Settings { settings }) => settings.auto_check_updates,
+                    _ => true,
+                };
+                if auto_check {
+                    let res = updater::fetch_latest_github_release().await;
+                    *st.update_cache.lock() = Some(res.clone());
+                    let _ = upd_handle.emit("update-status", &res);
                 }
             });
 

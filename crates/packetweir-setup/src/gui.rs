@@ -892,11 +892,12 @@ unsafe extern "system" fn wizard_wnd_proc(
                     let _ = EnableWindow(st.hwnd_btn_action, true);
                     let _ = EnableWindow(st.hwnd_btn_cancel, false);
                     let done_title = to_wide_null("PacketWeir Setup");
-                    let done_msg = to_wide_null(if matches!(st.mode, WizardMode::Install { .. }) {
-                        "ติดตั้ง PacketWeir v0.2.0 เสร็จสมบูรณ์แล้ว!"
+                    let done_text = if matches!(st.mode, WizardMode::Install { .. }) {
+                        format!("ติดตั้ง PacketWeir v{} เสร็จสมบูรณ์แล้ว!", APP_VERSION)
                     } else {
-                        "ถอนการติดตั้ง PacketWeir เรียบร้อยแล้ว!"
-                    });
+                        "ถอนการติดตั้ง PacketWeir เรียบร้อยแล้ว!".to_string()
+                    };
+                    let done_msg = to_wide_null(&done_text);
                     MessageBoxW(
                         Some(hwnd),
                         PCWSTR(done_msg.as_ptr()),
